@@ -42,12 +42,12 @@ export function CropComparisonTable({ crops }: CropComparisonTableProps) {
   }));
 
   return (
-    <div className="bg-white rounded-2xl border border-stone-200/90 p-5 shadow-sm space-y-5">
+    <div className="card p-5 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-100 pb-3">
         <div>
           <h3 className="text-base font-bold text-stone-900 tracking-tight flex items-center gap-2">
             <span>Horticulture Multi-Crop Comparison</span>
-            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-brand-100 text-brand-800">
               फसल तुलना (खेती vs कमाई)
             </span>
           </h3>
@@ -86,17 +86,17 @@ export function CropComparisonTable({ crops }: CropComparisonTableProps) {
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
-            <tr className="border-b border-stone-200 text-stone-600 font-bold bg-stone-50">
-              <th className="py-2.5 px-3">Crop / Fasal</th>
-              <th className="py-2.5 px-3">Area</th>
-              <th className="py-2.5 px-3">Stage</th>
-              <th className="py-2.5 px-3">Total Yield (Kg)</th>
-              <th className="py-2.5 px-3">Yield / Acre</th>
-              <th className="py-2.5 px-3">Avg Rate (₹/Kg)</th>
-              <th className="py-2.5 px-3">Total Lagat (₹)</th>
-              <th className="py-2.5 px-3">Net Earning (₹)</th>
-              <th className="py-2.5 px-3">Net Munafa (₹)</th>
-              <th className="py-2.5 px-3">Profit / Acre</th>
+            <tr className="table-head border-b border-stone-200">
+              <th className="table-th">Crop / Fasal</th>
+              <th className="table-th">Area</th>
+              <th className="table-th">Stage</th>
+              <th className="table-th">Total Yield (Kg)</th>
+              <th className="table-th">Yield / Acre</th>
+              <th className="table-th">Avg Rate (₹/Kg)</th>
+              <th className="table-th">Total Lagat (₹)</th>
+              <th className="table-th">Net Earning (₹)</th>
+              <th className="table-th">Net Munafa (₹)</th>
+              <th className="table-th">Profit / Acre</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100 font-medium">
@@ -111,45 +111,45 @@ export function CropComparisonTable({ crops }: CropComparisonTableProps) {
               const avgRate = c.avgRatePerKg || c.avgRealizedRatePerKg || 0;
 
               return (
-                <tr key={c.id} className="hover:bg-blue-50/40 transition-colors">
-                  <td className="py-3 px-3">
+                <tr key={c.id} className="table-row">
+                  <td className="table-td">
                     <span className="font-bold text-stone-900 block">{c.name}</span>
                     <span className="text-[10px] text-stone-400 font-normal">
                       {c.field?.name ? `Field: ${c.field.name}` : ''}
                     </span>
                   </td>
-                  <td className="py-3 px-3 font-semibold text-stone-700">{c.area} Ac</td>
-                  <td className="py-3 px-3">
-                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">
+                  <td className="table-td font-semibold text-stone-700">{c.area} Ac</td>
+                  <td className="table-td">
+                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-100 text-brand-800">
                       Stage {c.currentStageNumber || 1}: {c.currentStageName || 'Growing'}
                     </span>
                   </td>
-                  <td className="py-3 px-3 font-bold text-stone-900">
+                  <td className="table-td font-bold text-stone-900">
                     {yieldKg.toLocaleString('en-IN')} kg
                   </td>
-                  <td className="py-3 px-3 text-stone-600">
+                  <td className="table-td text-stone-600">
                     {yieldAcre > 0 ? `${Math.round(yieldAcre).toLocaleString('en-IN')} kg/ac` : '-'}
                   </td>
-                  <td className="py-3 px-3 font-bold text-blue-900">
+                  <td className="table-td font-bold text-brand-900">
                     {avgRate > 0 ? `₹${avgRate.toFixed(1)}/kg` : '-'}
                   </td>
-                  <td className="py-3 px-3 font-semibold text-amber-900">
+                  <td className="table-td font-semibold text-amber-900">
                     {formatCurrency(totalExp)}
                   </td>
-                  <td className="py-3 px-3 font-semibold text-emerald-900">
+                  <td className="table-td font-semibold text-brand-900">
                     {formatCurrency(totalInc)}
                   </td>
-                  <td className="py-3 px-3">
+                  <td className="table-td">
                     <span
                       className={`font-black flex items-center gap-1 ${
-                        isProfit ? 'text-emerald-700' : 'text-rose-600'
+                        isProfit ? 'text-brand-700' : 'text-rose-600'
                       }`}
                     >
                       {isProfit ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
                       {formatCurrency(netProfit)}
                     </span>
                   </td>
-                  <td className="py-3 px-3 font-semibold text-stone-700">
+                  <td className="table-td font-semibold text-stone-700">
                     {formatCurrency(profitAcre)}/ac
                   </td>
                 </tr>

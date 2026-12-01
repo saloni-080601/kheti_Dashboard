@@ -100,6 +100,72 @@ export async function POST(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   try {
     const body = await request.json();
+    if (Array.isArray(body.updates)) {
+      const updates = body.updates.map((update: any) => ({ update, parsed: parseSaleBatch(update) }));
+      const targetIds = updates.map(({ update }: any) => update.entryId || update.id).filter(Boolean);
+      if (!updates.length || updates.some(({ update, parsed }: any) => (!update.id && !update.entryId) || !parsed) || new Set(targetIds).size !== targetIds.length) {
+        return invalidBatchResponse();
+      }
+
+      const updatedRecords = await prisma.$transaction(async (tx) => {
+        const result = [];
+        for (const { update, parsed } of updates) {
+          if (update.entryId) {
+            const existingEntry = await tx.productionEntry.findUnique({
+              where: { id: update.entryId },
+              include: { crop: { select: { name: true, hamaliRatePerPack: true, hamaliPackSize: true, hamaliPackUnit: true } } },
+            });
+            if (!existingEntry || existingEntry.batchId) throw new Error('One of the daily sale records could not be found.');
+            if (/tomato|टमाटर/i.test(existingEntry.crop.name) && parsed.lines.some((line: any) => !Number.isInteger(line.productionKg))) {
+              throw new Error('Tomato quantities must be whole crates.');
+            }
+            const costs = calculateCosts(existingEntry.crop, parsed.lines);
+            result.push(await tx.productionEntry.update({
+              where: { id: existingEntry.id },
+              data: {
+                entryDate: parsed.entryDate,
+                productionKg: parsed.lines[0].productionKg,
+                ratePerKg: parsed.lines[0].ratePerKg,
+                transportCost: parsed.transportCost,
+                ...costs,
+              },
+            }));
+            continue;
+          }
+
+          const existingBatch = await tx.productionBatch.findUnique({
+            where: { id: update.id },
+            include: { crop: { select: { name: true, hamaliRatePerPack: true, hamaliPackSize: true, hamaliPackUnit: true } } },
+          });
+          if (!existingBatch) throw new Error('One of the daily sale records could not be found.');
+          if (/tomato|टमाटर/i.test(existingBatch.crop.name) && parsed.lines.some((line: any) => !Number.isInteger(line.productionKg))) {
+            throw new Error('Tomato quantities must be whole crates.');
+          }
+          const costs = calculateCosts(existingBatch.crop, parsed.lines);
+          await tx.productionEntry.deleteMany({ where: { batchId: existingBatch.id } });
+          result.push(await tx.productionBatch.update({
+            where: { id: existingBatch.id },
+            data: {
+              entryDate: parsed.entryDate,
+              transportCost: parsed.transportCost,
+              ...costs,
+              entries: {
+                create: parsed.lines.map((line: any) => ({
+                  cropId: existingBatch.cropId,
+                  entryDate: parsed.entryDate,
+                  productionKg: line.productionKg,
+                  ratePerKg: line.ratePerKg,
+                })),
+              },
+            },
+            include: { entries: true },
+          }));
+        }
+        return result;
+      });
+      return NextResponse.json({ updatedCount: updatedRecords.length });
+    }
+
     const parsed = parseSaleBatch(body);
     if (!parsed || (!body.id && !body.entryId)) return invalidBatchResponse();
 

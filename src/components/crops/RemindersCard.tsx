@@ -46,7 +46,7 @@ export function RemindersCard({ reminders, onReminderResolved }: RemindersCardPr
         return <Droplets className="w-4 h-4 text-blue-600" />;
       case 'FERTIGATION':
       case 'SPRAY':
-        return <Sprout className="w-4 h-4 text-emerald-600" />;
+        return <Sprout className="w-4 h-4 text-brand-600" />;
       case 'LABOUR_BOOKING':
         return <Users className="w-4 h-4 text-purple-600" />;
       default:
@@ -61,13 +61,13 @@ export function RemindersCard({ reminders, onReminderResolved }: RemindersCardPr
       case 'HIGH':
         return 'bg-amber-100 text-amber-800 border-amber-200';
       default:
-        return 'bg-blue-100 text-blue-800 border-blue-200';
+        return 'bg-stone-100 text-stone-700 border-stone-200';
     }
   };
 
   if (!reminders || reminders.length === 0) {
     return (
-      <div className="bg-white rounded-2xl border border-stone-200/90 p-5 shadow-sm">
+      <div className="card p-5">
         <div className="flex items-center gap-2 mb-2">
           <BellRing className="w-4 h-4 text-stone-400" />
           <h3 className="text-sm font-bold text-stone-900">Crop Reminders & Alerts</h3>
@@ -78,7 +78,7 @@ export function RemindersCard({ reminders, onReminderResolved }: RemindersCardPr
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-stone-200/90 p-5 shadow-sm space-y-4">
+    <div className="card p-5 space-y-4">
       <div className="flex items-center justify-between border-b border-stone-100 pb-2.5">
         <div className="flex items-center gap-2">
           <div className="p-1.5 rounded-lg bg-amber-50 text-amber-600">
@@ -150,7 +150,7 @@ export function RemindersCard({ reminders, onReminderResolved }: RemindersCardPr
                           ? 'text-rose-600'
                           : daysLeft === 0
                           ? 'text-amber-600'
-                          : 'text-emerald-700'
+                          : 'text-brand-700'
                       }`}
                     >
                       {isOverdue
@@ -167,7 +167,7 @@ export function RemindersCard({ reminders, onReminderResolved }: RemindersCardPr
                 onClick={() => handleResolve(r.id)}
                 disabled={resolvingId === r.id}
                 title="Mark as Done"
-                className="p-1.5 text-stone-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors flex-shrink-0 border border-transparent hover:border-emerald-200"
+                className="p-1.5 text-stone-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors flex-shrink-0 border border-transparent hover:border-brand-200"
               >
                 <CheckCircle2 className="w-5 h-5" />
               </button>

@@ -23,28 +23,33 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const cropId = String(body.cropId || '');
-    const inventoryItemId = String(body.inventoryItemId || '');
-    const quantity = Number(body.quantity);
     const applicationDate = new Date(body.applicationDate);
-    if (!cropId || !inventoryItemId || !Number.isFinite(quantity) || quantity <= 0 || Number.isNaN(applicationDate.getTime())) {
-      return NextResponse.json({ error: 'Crop, fertilizer, date, and a positive quantity are required.' }, { status: 400 });
+    const rawEntries = Array.isArray(body.entries) && body.entries.length ? body.entries : [{ inventoryItemId: body.inventoryItemId, quantity: body.quantity }];
+    const entries = rawEntries.map((entry: any) => ({ inventoryItemId: String(entry.inventoryItemId || ''), quantity: Number(entry.quantity) }));
+    if (!cropId || !entries.length || entries.some((entry: { inventoryItemId: string; quantity: number }) => !entry.inventoryItemId || !Number.isFinite(entry.quantity) || entry.quantity <= 0) || Number.isNaN(applicationDate.getTime())) {
+      return NextResponse.json({ error: 'Crop, at least one item with a positive quantity, and a valid date are required.' }, { status: 400 });
     }
-    const application = await prisma.$transaction(async (tx) => {
+    const records = await prisma.$transaction(async (tx) => {
       const crop = await tx.crop.findUnique({ where: { id: cropId }, include: { field: true } });
       if (!crop) throw new Error('Crop not found.');
-      const item = await tx.inventoryItem.findFirst({ where: { id: inventoryItemId, farmId: crop.farmId, category: 'FERTILIZER' } });
-      if (!item) throw new Error('Fertilizer stock not found for this farm.');
-      if (quantity > item.quantity) throw new Error(`Only ${item.quantity} ${item.unit} is available in stock.`);
-      const totalCost = quantity * item.unitPrice;
-      const record = await tx.fertilizerApplication.create({
-        data: { farmId: crop.farmId, cropId, fieldId: crop.fieldId, inventoryItemId, applicationDate, quantity, unit: item.unit, unitPrice: item.unitPrice, totalCost, method: body.method?.trim() || null, notes: body.notes?.trim() || null },
-        include: { crop: { include: { field: true, fieldSection: true } }, inventoryItem: true },
-      });
-      await tx.inventoryItem.update({ where: { id: item.id }, data: { quantity: { decrement: quantity } } });
-      await tx.expense.create({ data: { farmId: crop.farmId, fieldId: crop.fieldId, cropId, category: 'FERTILIZERS', title: `${item.name} applied to ${crop.name}`, amount: totalCost, date: applicationDate, paymentStatus: 'PAID', paymentMode: 'CASH', notes: `Fertilizer application: ${quantity} ${item.unit}${body.method ? `; ${body.method}` : ''}${body.notes ? `; ${body.notes}` : ''}` } });
-      return record;
-    });
-    return NextResponse.json(application, { status: 201 });
+      const created = [];
+      for (const entry of entries) {
+        const item = await tx.inventoryItem.findFirst({ where: { id: entry.inventoryItemId, farmId: crop.farmId } });
+        if (!item) throw new Error('Stock item not found for this farm.');
+        const totalCost = entry.quantity * item.unitPrice;
+        const record = await tx.fertilizerApplication.create({
+          data: { farmId: crop.farmId, cropId, fieldId: crop.fieldId, inventoryItemId: item.id, applicationDate, quantity: entry.quantity, unit: item.unit, unitPrice: item.unitPrice, totalCost, method: body.method?.trim() || null, notes: body.notes?.trim() || null },
+          include: { crop: { include: { field: true, fieldSection: true } }, inventoryItem: true },
+        });
+        await tx.inventoryItem.update({ where: { id: item.id }, data: { quantity: { decrement: entry.quantity } } });
+        const expenseCategory = item.category === 'PESTICIDE' ? 'PESTICIDES' : 'FERTILIZERS';
+        const kindLabel = item.category === 'PESTICIDE' ? 'Pesticide' : 'Fertilizer';
+        await tx.expense.create({ data: { farmId: crop.farmId, fieldId: crop.fieldId, cropId, category: expenseCategory, title: `${item.name} applied to ${crop.name}`, amount: totalCost, date: applicationDate, paymentStatus: 'PAID', paymentMode: 'CASH', notes: `${kindLabel} application: ${entry.quantity} ${item.unit}${body.method ? `; ${body.method}` : ''}${body.notes ? `; ${body.notes}` : ''}` } });
+        created.push(record);
+      }
+      return created;
+    }, { maxWait: 10_000, timeout: 30_000 });
+    return NextResponse.json(records.length === 1 ? records[0] : { count: records.length, applications: records }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unable to save fertilizer application.';
     return NextResponse.json({ error: message }, { status: /not found/i.test(message) ? 404 : 400 });

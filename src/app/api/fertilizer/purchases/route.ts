@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
         }));
       }
       return created;
-    });
+    }, { maxWait: 10_000, timeout: 30_000 });
     return NextResponse.json(isBulk ? purchases : purchases[0], { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unable to save fertilizer purchase.';

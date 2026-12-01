@@ -30,6 +30,8 @@ model Farm {
   reminders              FarmReminder[]
   fertilizerPurchases    FertilizerPurchase[]
   fertilizerApplications FertilizerApplication[]
+  sprayPurchases         SprayPurchase[]
+  sprayApplications      SprayApplication[]
 }
 
 model Field {
@@ -55,6 +57,7 @@ model Field {
   harvestLogs            HarvestLog[]
   expenses               Expense[]
   fertilizerApplications FertilizerApplication[]
+  sprayApplications      SprayApplication[]
 }
 
 model FieldSection {
@@ -113,6 +116,8 @@ model Crop {
   productionBatches      ProductionBatch[]
   fertilizerApplications FertilizerApplication[]
   fertilizerMixes        CropFertilizerMix[]
+  sprayApplications      SprayApplication[]
+  sprayMixes             CropSprayMix[]
 }
 
 model ProductionBatch {
@@ -303,6 +308,8 @@ model InventoryItem {
   createdAt              DateTime                @default(now())
   fertilizerPurchases    FertilizerPurchase[]
   fertilizerApplications FertilizerApplication[]
+  sprayPurchases         SprayPurchase[]
+  sprayApplications      SprayApplication[]
 }
 
 model FertilizerPurchase {
@@ -348,6 +355,60 @@ model FertilizerApplication {
 }
 
 model CropFertilizerMix {
+  id        String   @id @default(uuid())
+  cropId    String
+  crop      Crop     @relation(fields: [cropId], references: [id], onDelete: Cascade)
+  name      String
+  items     String // JSON array: inventory item, dose quantity, and dose unit
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([cropId, createdAt])
+}
+
+model SprayPurchase {
+  id              String        @id @default(uuid())
+  farmId          String
+  farm            Farm          @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  inventoryItemId String
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  purchaseDate    DateTime
+  quantity        Float
+  unit            String
+  ratePerUnit     Float
+  totalCost       Float
+  supplier        String?
+  notes           String?
+  createdAt       DateTime      @default(now())
+
+  @@index([farmId, purchaseDate])
+  @@index([inventoryItemId])
+}
+
+model SprayApplication {
+  id              String        @id @default(uuid())
+  farmId          String
+  farm            Farm          @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  cropId          String
+  crop            Crop          @relation(fields: [cropId], references: [id], onDelete: Cascade)
+  fieldId         String?
+  field           Field?        @relation(fields: [fieldId], references: [id], onDelete: SetNull)
+  inventoryItemId String
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  applicationDate DateTime
+  quantity        Float
+  unit            String
+  unitPrice       Float
+  totalCost       Float
+  method          String?
+  notes           String?
+  createdAt       DateTime      @default(now())
+
+  @@index([farmId, applicationDate])
+  @@index([cropId, applicationDate])
+}
+
+model CropSprayMix {
   id        String   @id @default(uuid())
   cropId    String
   crop      Crop     @relation(fields: [cropId], references: [id], onDelete: Cascade)

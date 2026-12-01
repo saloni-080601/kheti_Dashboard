@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useFarm } from '@/context/FarmContext';
 import { StatusBadge } from '@/components/common/Badge';
 import { Modal } from '@/components/common/Modal';
+import { PageHeader, PageShell, Section } from '@/components/layout/PageLayout';
 import {
   MapPin,
   Layers,
@@ -221,54 +222,46 @@ export default function FarmsPage() {
   };
 
   return (
-    <div className="space-y-6 pb-12">
+    <PageShell>
       {/* Header and Action Buttons */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm">
-        <div>
-          <h1 className="text-2xl font-bold text-stone-900 tracking-tight flex items-center gap-2">
-            <span>Farms & Land Management</span>
-            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">
-              खेत और भूमि खाता
-            </span>
-          </h1>
-          <p className="text-xs sm:text-sm text-stone-500 mt-1">
-            Track total acreage, Khets, subplots, soil types, and prevent over-allocation.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => {
-              setErrorMsg('');
-              setIsFarmModalOpen(true);
-            }}
-            className="px-3.5 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors border border-stone-200"
-          >
-            <Plus className="w-4 h-4" /> Add Farm (नया फार्म)
-          </button>
-          <button
-            onClick={() => {
-              setEditingFieldId('');
-              setFieldForm({ farmId: selectedFarmId !== 'ALL' ? selectedFarmId : farms[0]?.id || '', name: '', area: '', location: '', soilType: 'Black Cotton Soil', irrigationSource: 'Canal & Borewell', status: 'ACTIVE', notes: '' });
-              setErrorMsg('');
-              setIsFieldModalOpen(true);
-            }}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors shadow-sm shadow-blue-700/20"
-          >
-            <Plus className="w-4 h-4" /> Add Field (नया खेत)
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Farms & Land Management · खेत और भूमि खाता"
+        subtitle="Track total acreage, Khets, subplots, soil types, and prevent over-allocation."
+        actions={(
+          <>
+            <button
+              onClick={() => {
+                setErrorMsg('');
+                setIsFarmModalOpen(true);
+              }}
+              className="btn-secondary text-xs sm:text-sm"
+            >
+              <Plus className="w-4 h-4" /> Add Farm (नया फार्म)
+            </button>
+            <button
+              onClick={() => {
+                setEditingFieldId('');
+                setFieldForm({ farmId: selectedFarmId !== 'ALL' ? selectedFarmId : farms[0]?.id || '', name: '', area: '', location: '', soilType: 'Black Cotton Soil', irrigationSource: 'Canal & Borewell', status: 'ACTIVE', notes: '' });
+                setErrorMsg('');
+                setIsFieldModalOpen(true);
+              }}
+              className="btn-primary text-xs sm:text-sm"
+            >
+              <Plus className="w-4 h-4" /> Add Field (नया खेत)
+            </button>
+          </>
+        )}
+      />
 
       {/* Notifications */}
       {errorMsg && (
-        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-sm flex items-center gap-2">
+        <div className="alert-error">
           <AlertTriangle className="w-5 h-5 flex-shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
       {successMsg && (
-        <div className="p-3 bg-blue-50 border border-blue-200 text-blue-800 rounded-xl text-sm flex items-center justify-between">
+        <div className="alert-success justify-between">
           <span className="flex items-center gap-2">
             <CheckCircle className="w-4 h-4" /> {successMsg}
           </span>
@@ -285,7 +278,7 @@ export default function FarmsPage() {
           return (
             <div
               key={farm.id}
-              className="bg-white p-5 rounded-2xl border border-stone-200/90 shadow-sm space-y-3"
+              className="card space-y-3 p-5"
             >
               <div className="flex items-start justify-between">
                 <div>
@@ -315,13 +308,13 @@ export default function FarmsPage() {
                   <span className="text-stone-600">
                     Allocated to Fields: <strong>{farm.totalFieldAcres} Acres</strong>
                   </span>
-                  <span className="text-blue-700 font-bold">
+                  <span className="font-bold text-brand-700">
                     {farm.remainingFarmAcres.toFixed(1)} Acres Unallocated
                   </span>
                 </div>
                 <div className="w-full bg-stone-100 rounded-full h-2 overflow-hidden">
                   <div
-                    className="bg-blue-600 h-2 rounded-full transition-all"
+                    className="bg-brand-600 h-2 rounded-full transition-all"
                     style={{ width: `${Math.min(100, allocPct)}%` }}
                   />
                 </div>
@@ -338,17 +331,11 @@ export default function FarmsPage() {
       </div>
 
       {/* Fields (Khet) List & Subplots */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-stone-900 flex items-center gap-2">
-            <Layers className="w-5 h-5 text-blue-600" />
-            <span>All Fields (Khets) & Sub-Plots</span>
-            <span className="text-xs text-stone-500 font-normal">
-              ({fields.length} parcels recorded)
-            </span>
-          </h2>
-        </div>
-
+      <Section
+        icon={<Layers className="w-5 h-5 text-brand-600" />}
+        title="All Fields (Khets) & Sub-Plots"
+        subtitle={`(${fields.length} parcels recorded)`}
+      >
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {fields.map((field) => {
             const cultivatedPct =
@@ -357,7 +344,7 @@ export default function FarmsPage() {
             return (
               <div
                 key={field.id}
-                className="bg-white rounded-2xl border border-stone-200/90 shadow-sm flex flex-col overflow-hidden hover:border-blue-300 transition-all"
+                className="card-interactive flex flex-col overflow-hidden hover:border-brand-300"
               >
                 {/* Field Card Header */}
                 <div className="p-5 border-b border-stone-100 space-y-2">
@@ -371,7 +358,7 @@ export default function FarmsPage() {
                       <button
                         type="button"
                         onClick={() => openFieldForEdit(field)}
-                        className="rounded p-1 text-stone-400 transition-colors hover:text-blue-700"
+                        className="rounded p-1 text-stone-400 transition-colors hover:text-brand-700"
                         title="Edit field"
                         aria-label={`Edit ${field.name}`}
                       >
@@ -400,7 +387,7 @@ export default function FarmsPage() {
                   </div>
 
                   <div className="flex items-center text-xs text-stone-600 gap-1">
-                    <Droplets className="w-3.5 h-3.5 text-blue-600" />
+                    <Droplets className="w-3.5 h-3.5 text-brand-600" />
                     <span>Irrigation: <strong>{field.irrigationSource}</strong></span>
                   </div>
                 </div>
@@ -411,13 +398,13 @@ export default function FarmsPage() {
                     <span className="font-medium text-stone-700">
                       Cultivated: <strong>{field.cultivatedAcres} Ac</strong>
                     </span>
-                    <span className="font-bold text-blue-700">
+                    <span className="font-bold text-brand-700">
                       Remaining: {field.remainingAcres.toFixed(1)} Ac Free
                     </span>
                   </div>
                   <div className="w-full bg-stone-200 rounded-full h-2 overflow-hidden">
                     <div
-                      className="bg-blue-600 h-2 rounded-full"
+                      className="bg-brand-600 h-2 rounded-full"
                       style={{ width: `${Math.min(100, cultivatedPct)}%` }}
                     />
                   </div>
@@ -434,13 +421,13 @@ export default function FarmsPage() {
                         {field.crops.map((crop: any) => (
                           <div
                             key={crop.id}
-                            className="flex items-center justify-between p-2 rounded-lg bg-blue-50/80 border border-blue-100 text-xs"
+                            className="flex items-center justify-between p-2 rounded-lg bg-brand-50/80 border border-brand-100 text-xs"
                           >
-                            <span className="font-bold text-blue-950 flex items-center gap-1.5">
-                              <Sprout className="w-3.5 h-3.5 text-blue-600" />
+                            <span className="font-bold text-brand-900 flex items-center gap-1.5">
+                              <Sprout className="w-3.5 h-3.5 text-brand-600" />
                               {crop.name}
                             </span>
-                            <span className="font-semibold text-blue-800">
+                            <span className="font-semibold text-brand-800">
                               {crop.area} Acres ({crop.season})
                             </span>
                           </div>
@@ -463,7 +450,7 @@ export default function FarmsPage() {
                           setErrorMsg('');
                           setIsSectionModalOpen(true);
                         }}
-                        className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-0.5"
+                        className="text-[11px] font-semibold text-brand-600 hover:text-brand-700 flex items-center gap-0.5"
                       >
                         <Scissors className="w-3 h-3" /> Divide (विभाजित करें)
                       </button>
@@ -504,7 +491,7 @@ export default function FarmsPage() {
             );
           })}
         </div>
-      </div>
+      </Section>
 
       {/* Modal: Add Farm */}
       <Modal
@@ -515,7 +502,7 @@ export default function FarmsPage() {
       >
         <form onSubmit={handleCreateFarm} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Farm Name * (फार्म का नाम)
             </label>
             <input
@@ -524,13 +511,13 @@ export default function FarmsPage() {
               placeholder="e.g. Green Valley Farm (Farm A)"
               value={farmForm.name}
               onChange={(e) => setFarmForm({ ...farmForm, name: e.target.value })}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+              className="input-field"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Total Land Area (Acres) * (कुल एकड़)
               </label>
               <input
@@ -540,17 +527,17 @@ export default function FarmsPage() {
                 placeholder="25.0"
                 value={farmForm.totalArea}
                 onChange={(e) => setFarmForm({ ...farmForm, totalArea: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Ownership Type (स्वामित्व)
               </label>
               <select
                 value={farmForm.ownershipType}
                 onChange={(e) => setFarmForm({ ...farmForm, ownershipType: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white"
+                className="select-field"
               >
                 <option value="OWNED">Owned (निजी भूमि)</option>
                 <option value="LEASED">Leased / Rental (पट्टे/बटाई पर)</option>
@@ -560,7 +547,7 @@ export default function FarmsPage() {
 
           {farmForm.ownershipType === 'LEASED' && (
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Annual Lease Rent (₹ / Year)
               </label>
               <input
@@ -568,13 +555,13 @@ export default function FarmsPage() {
                 placeholder="e.g. 150000"
                 value={farmForm.leaseCostPerYear}
                 onChange={(e) => setFarmForm({ ...farmForm, leaseCostPerYear: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Location / Tehsil / Village
             </label>
             <input
@@ -582,12 +569,12 @@ export default function FarmsPage() {
               placeholder="e.g. Kalyanpur Tehsil, Narsinghpur"
               value={farmForm.location}
               onChange={(e) => setFarmForm({ ...farmForm, location: e.target.value })}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+              className="input-field"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Description / Notes
             </label>
             <textarea
@@ -595,7 +582,7 @@ export default function FarmsPage() {
               placeholder="Soil overview, tube wells, road connectivity..."
               value={farmForm.description}
               onChange={(e) => setFarmForm({ ...farmForm, description: e.target.value })}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+              className="input-field"
             />
           </div>
 
@@ -603,13 +590,13 @@ export default function FarmsPage() {
             <button
               type="button"
               onClick={() => setIsFarmModalOpen(false)}
-              className="px-4 py-2 border border-stone-300 rounded-xl text-sm font-semibold text-stone-700 hover:bg-stone-100"
+              className="btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow-sm"
+              className="btn-primary"
             >
               Save Farm
             </button>
@@ -626,14 +613,14 @@ export default function FarmsPage() {
       >
         <form onSubmit={handleCreateField} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Select Farm *
             </label>
             <select
               disabled={Boolean(editingFieldId)}
               value={fieldForm.farmId}
               onChange={(e) => setFieldForm({ ...fieldForm, farmId: e.target.value })}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white font-medium"
+              className="select-field"
             >
               {farms.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -645,7 +632,7 @@ export default function FarmsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Field Name or Number * (e.g. Khet 1)
               </label>
               <input
@@ -654,11 +641,11 @@ export default function FarmsPage() {
                 placeholder="e.g. Khet 1 - North Canal Plot"
                 value={fieldForm.name}
                 onChange={(e) => setFieldForm({ ...fieldForm, name: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Field Area in Acres * (एकड़)
               </label>
               <input
@@ -668,20 +655,20 @@ export default function FarmsPage() {
                 placeholder="10.0"
                 value={fieldForm.area}
                 onChange={(e) => setFieldForm({ ...fieldForm, area: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Soil Type (मिट्टी का प्रकार)
               </label>
               <select
                 value={fieldForm.soilType}
                 onChange={(e) => setFieldForm({ ...fieldForm, soilType: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white"
+                className="select-field"
               >
                 <option value="Black Cotton Soil">Black Cotton Soil (काली मिट्टी)</option>
                 <option value="Alluvial Loam">Alluvial Loam (दोमट मिट्टी)</option>
@@ -691,13 +678,13 @@ export default function FarmsPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Irrigation Source (सिंचाई का साधन)
               </label>
               <select
                 value={fieldForm.irrigationSource}
                 onChange={(e) => setFieldForm({ ...fieldForm, irrigationSource: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white"
+                className="select-field"
               >
                 <option value="Canal & Borewell">Canal & Borewell (नहर व बोरवेल)</option>
                 <option value="Tubewell (Electric/Solar)">Tubewell (नलकूप)</option>
@@ -710,13 +697,13 @@ export default function FarmsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Field Status
             </label>
             <select
               value={fieldForm.status}
               onChange={(e) => setFieldForm({ ...fieldForm, status: e.target.value })}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white"
+              className="select-field"
             >
               <option value="ACTIVE">Active (सक्रिय)</option>
               <option value="FALLOW">Fallow / Resting (परती)</option>
@@ -725,7 +712,7 @@ export default function FarmsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Notes
             </label>
             <textarea
@@ -733,7 +720,7 @@ export default function FarmsPage() {
               placeholder="Drainage status, leveling, stones..."
               value={fieldForm.notes}
               onChange={(e) => setFieldForm({ ...fieldForm, notes: e.target.value })}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+              className="input-field"
             />
           </div>
 
@@ -741,13 +728,13 @@ export default function FarmsPage() {
             <button
               type="button"
               onClick={closeFieldModal}
-              className="px-4 py-2 border border-stone-300 rounded-xl text-sm font-semibold text-stone-700 hover:bg-stone-100"
+              className="btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow-sm"
+              className="btn-primary"
             >
               {editingFieldId ? 'Save Field Changes' : 'Save Field (खेत जोड़ें)'}
             </button>
@@ -764,7 +751,7 @@ export default function FarmsPage() {
       >
         <form onSubmit={handleCreateSection} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Subplot / Section Name *
             </label>
             <input
@@ -773,12 +760,12 @@ export default function FarmsPage() {
               placeholder="e.g. Subplot A (Wheat block) or East Half"
               value={sectionForm.name}
               onChange={(e) => setSectionForm({ ...sectionForm, name: e.target.value })}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+              className="input-field"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Section Area (Acres) *
             </label>
             <input
@@ -788,12 +775,12 @@ export default function FarmsPage() {
               placeholder="e.g. 4.0"
               value={sectionForm.area}
               onChange={(e) => setSectionForm({ ...sectionForm, area: e.target.value })}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+              className="input-field"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Notes
             </label>
             <input
@@ -801,7 +788,7 @@ export default function FarmsPage() {
               placeholder="Soil variation, boundary landmarks..."
               value={sectionForm.notes}
               onChange={(e) => setSectionForm({ ...sectionForm, notes: e.target.value })}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+              className="input-field"
             />
           </div>
 
@@ -809,19 +796,19 @@ export default function FarmsPage() {
             <button
               type="button"
               onClick={() => setIsSectionModalOpen(false)}
-              className="px-4 py-2 border border-stone-300 rounded-xl text-sm font-semibold text-stone-700 hover:bg-stone-100"
+              className="btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow-sm"
+              className="btn-primary"
             >
               Create Sub-Plot
             </button>
           </div>
         </form>
       </Modal>
-    </div>
+    </PageShell>
   );
 }

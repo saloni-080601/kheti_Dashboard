@@ -105,7 +105,7 @@ export function StageActivityModal({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {errorMsg && (
-          <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs flex items-center gap-2">
+          <div className="alert-error">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -114,13 +114,13 @@ export function StageActivityModal({
         {/* Status & Date */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Stage Status
             </label>
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 bg-white font-medium"
+              className="select-field"
             >
               <option value="IN_PROGRESS">In Progress (कार्य चालू है)</option>
               <option value="COMPLETED">Completed (पूर्ण हो चुका है)</option>
@@ -129,7 +129,7 @@ export function StageActivityModal({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Date Performed (तारीख) *
             </label>
             <input
@@ -137,26 +137,26 @@ export function StageActivityModal({
               required
               value={actualDate}
               onChange={(e) => setActualDate(e.target.value)}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40"
+              className="input-field"
             />
           </div>
         </div>
 
         {/* Labour Section */}
-        <div className="p-3.5 bg-blue-50/50 rounded-xl border border-blue-100 space-y-3">
+        <div className="p-3.5 bg-brand-50/50 rounded-xl border border-brand-100 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
-              <Users className="w-4 h-4 text-blue-600" />
+            <span className="text-xs font-bold text-brand-900 flex items-center gap-1.5">
+              <Users className="w-4 h-4 text-brand-600" />
               1. Labour Record (मजदूरों की संख्या व मजदूरी)
             </span>
-            <span className="text-xs font-bold text-blue-700">
+            <span className="text-xs font-bold text-brand-700">
               Labour Total: {formatCurrency(calculatedLabourCost)}
             </span>
           </div>
 
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+              <label className="label-field">
                 Workers (मजदूर)
               </label>
               <input
@@ -165,11 +165,11 @@ export function StageActivityModal({
                 placeholder="e.g. 4"
                 value={workerCount}
                 onChange={(e) => setWorkerCount(e.target.value)}
-                className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg text-sm bg-white font-bold"
+                className="input-field font-bold"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+              <label className="label-field">
                 Days (दिन)
               </label>
               <input
@@ -179,11 +179,11 @@ export function StageActivityModal({
                 placeholder="e.g. 1"
                 value={workDays}
                 onChange={(e) => setWorkDays(e.target.value)}
-                className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg text-sm bg-white font-bold"
+                className="input-field font-bold"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+              <label className="label-field">
                 Daily Wage (₹)
               </label>
               <input
@@ -192,7 +192,7 @@ export function StageActivityModal({
                 placeholder="e.g. 400"
                 value={wagePerDay}
                 onChange={(e) => setWagePerDay(e.target.value)}
-                className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg text-sm bg-white font-bold"
+                className="input-field font-bold"
               />
             </div>
           </div>
@@ -212,7 +212,7 @@ export function StageActivityModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div className="sm:col-span-2">
-              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+              <label className="label-field">
                 Items Used (सामग्री का विवरण व मात्रा)
               </label>
               <input
@@ -220,11 +220,11 @@ export function StageActivityModal({
                 placeholder="e.g. 2 Bag DAP, 4 Trolley Gobar, 2 Roll Mulch..."
                 value={materialItems}
                 onChange={(e) => setMaterialItems(e.target.value)}
-                className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg text-sm bg-white"
+                className="input-field"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+              <label className="label-field">
                 Material Cost (₹)
               </label>
               <input
@@ -233,7 +233,7 @@ export function StageActivityModal({
                 placeholder="e.g. 3200"
                 value={materialCost}
                 onChange={(e) => setMaterialCost(e.target.value)}
-                className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg text-sm bg-white font-bold text-amber-900"
+                className="input-field font-bold text-amber-900"
               />
             </div>
           </div>
@@ -252,7 +252,7 @@ export function StageActivityModal({
 
         {/* Notes */}
         <div>
-          <label className="block text-xs font-semibold text-stone-700 mb-1">
+          <label className="label-field">
             Notes / Observations (टिप्पणी)
           </label>
           <textarea
@@ -260,7 +260,7 @@ export function StageActivityModal({
             placeholder="Work completed smoothly, drip leakage checked..."
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full px-3 py-2 border border-stone-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-500/40"
+            className="input-field text-xs"
           />
         </div>
 
@@ -269,14 +269,14 @@ export function StageActivityModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 border border-stone-300 rounded-xl text-xs font-semibold text-stone-700 hover:bg-stone-100"
+            className="btn-secondary"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={loading}
-            className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+            className="btn-primary"
           >
             <CheckCircle2 className="w-4 h-4" />
             {loading ? 'Saving...' : 'Save Stage Activity & Cost'}

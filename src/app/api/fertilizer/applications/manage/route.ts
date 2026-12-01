@@ -9,13 +9,18 @@ function expenseDetails(application: any, quantity = application.quantity) {
   const mixName = method.startsWith('Combination: ')
     ? method.slice('Combination: '.length)
     : null;
+  const kindLabel = application.inventoryItem?.category === 'PESTICIDE' ? 'Pesticide' : 'Fertilizer';
   const title = mixName
     ? `${application.inventoryItem.name} applied to ${application.crop.name} (${mixName})`
     : `${application.inventoryItem.name} applied to ${application.crop.name}`;
   const notes = mixName
-    ? `Fertilizer combination: ${mixName}; ${quantity} ${application.unit}`
-    : `Fertilizer application: ${quantity} ${application.unit}${method ? `; ${method}` : ''}${application.notes?.trim() ? `; ${application.notes.trim()}` : ''}`;
+    ? `${kindLabel} combination: ${mixName}; ${quantity} ${application.unit}`
+    : `${kindLabel} application: ${quantity} ${application.unit}${method ? `; ${method}` : ''}${application.notes?.trim() ? `; ${application.notes.trim()}` : ''}`;
   return { title, notes };
+}
+
+function expenseCategoryFor(application: any) {
+  return application.inventoryItem?.category === 'PESTICIDE' ? 'PESTICIDES' : 'FERTILIZERS';
 }
 
 function validDateKey(value: unknown): value is string {
@@ -57,7 +62,7 @@ export async function PUT(request: NextRequest) {
           where: {
             farmId: application.farmId,
             cropId: application.cropId,
-            category: 'FERTILIZERS',
+            category: expenseCategoryFor(application),
             date: application.applicationDate,
             amount: application.totalCost,
             notes: oldExpenseDetails.notes,
@@ -109,7 +114,7 @@ export async function DELETE(request: NextRequest) {
           where: {
             farmId: application.farmId,
             cropId: application.cropId,
-            category: 'FERTILIZERS',
+            category: expenseCategoryFor(application),
             date: application.applicationDate,
             amount: application.totalCost,
             notes: details.notes,

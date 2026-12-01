@@ -45,33 +45,30 @@ export function Modal({
   }[maxWidth];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-blue-950/25 backdrop-blur-[2px] transition-opacity"
+        className="fixed inset-0 bg-stone-900/40 backdrop-blur-sm transition-opacity"
         onClick={onClose}
       />
 
-      {/* Modal Dialog Content */}
+      {/* Dialog */}
       <div
-        className={`relative w-full ${maxWidthClasses} bg-white rounded-2xl shadow-2xl border border-stone-200 overflow-hidden z-10 my-8 transform transition-all`}
+        className={`relative z-10 my-8 w-full ${maxWidthClasses} overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-panel transition-all`}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-stone-50/50">
+        <div className="relative flex items-center justify-between border-b border-stone-100 bg-gradient-to-b from-brand-50/70 to-white px-6 py-4">
           <div>
-            <h3 className="text-lg font-semibold text-stone-900">{title}</h3>
-            {subtitle && <p className="text-xs text-stone-500 mt-0.5">{subtitle}</p>}
+            <h3 className="text-lg font-bold text-stone-900">{title}</h3>
+            {subtitle && <p className="mt-0.5 text-xs text-stone-500">{subtitle}</p>}
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-stone-400 hover:text-stone-700 hover:bg-stone-200/50 rounded-lg transition-colors"
-          >
-            <X className="w-5 h-5" />
+          <button onClick={onClose} className="btn-icon" aria-label="Close">
+            <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-6 max-h-[75vh] overflow-y-auto">{children}</div>
+        <div className="max-h-[75vh] overflow-y-auto p-6">{children}</div>
       </div>
     </div>
   );

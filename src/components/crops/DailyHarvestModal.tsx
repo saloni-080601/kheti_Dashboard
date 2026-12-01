@@ -84,7 +84,7 @@ export function DailyHarvestModal({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {errorMsg && (
-          <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs flex items-center gap-2">
+          <div className="alert-error">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -92,7 +92,7 @@ export function DailyHarvestModal({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Harvest Date (तुड़ाई तारीख) *
             </label>
             <input
@@ -100,18 +100,18 @@ export function DailyHarvestModal({
               required
               value={harvestDate}
               onChange={(e) => setHarvestDate(e.target.value)}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40"
+              className="input-field"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Grade / Quality (ग्रेड)
             </label>
             <select
               value={grade}
               onChange={(e) => setGrade(e.target.value)}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 bg-white font-medium"
+              className="select-field"
             >
               <option value="Grade A">Grade A (सुपर क्वालिटी - No blemish)</option>
               <option value="Grade B">Grade B (मीडियम)</option>
@@ -121,17 +121,17 @@ export function DailyHarvestModal({
         </div>
 
         {/* Quantity & Crates */}
-        <div className="p-3.5 bg-emerald-50/70 rounded-xl border border-emerald-200 space-y-3">
+        <div className="p-3.5 bg-brand-50/70 rounded-xl border border-brand-200 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
-              <Scale className="w-4 h-4 text-emerald-600" />
+            <span className="text-xs font-bold text-brand-950 flex items-center gap-1.5">
+              <Scale className="w-4 h-4 text-brand-600" />
               Quantity Harvested (वज़न व क्रेट्स)
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Weight in Kg (किलो) *
               </label>
               <input
@@ -142,12 +142,12 @@ export function DailyHarvestModal({
                 placeholder="e.g. 450"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-base font-black text-emerald-900 bg-white"
+                className="input-field text-base font-black text-brand-900"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Number of Crates (क्रेट्स की संख्या)
               </label>
               <input
@@ -156,7 +156,7 @@ export function DailyHarvestModal({
                 placeholder="e.g. 18"
                 value={cratesCount}
                 onChange={(e) => setCratesCount(e.target.value)}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-base font-bold text-stone-900 bg-white"
+                className="input-field text-base font-bold text-stone-900"
               />
             </div>
           </div>
@@ -165,7 +165,7 @@ export function DailyHarvestModal({
         {/* Labour & Storage */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Picking Labour Count (तुड़ाई मजदूर)
             </label>
             <input
@@ -174,12 +174,12 @@ export function DailyHarvestModal({
               placeholder="e.g. 6"
               value={labourCount}
               onChange={(e) => setLabourCount(e.target.value)}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm"
+              className="input-field"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Packing / Storage Location
             </label>
             <input
@@ -187,13 +187,13 @@ export function DailyHarvestModal({
               placeholder="e.g. Farm Shed, Ready for Mandi"
               value={storageLocation}
               onChange={(e) => setStorageLocation(e.target.value)}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm"
+              className="input-field"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-stone-700 mb-1">
+          <label className="label-field">
             Notes / Fruit Condition
           </label>
           <input
@@ -201,7 +201,7 @@ export function DailyHarvestModal({
             placeholder="e.g. Good luster, 2nd picking of the season"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full px-3 py-2 border border-stone-300 rounded-xl text-xs"
+            className="input-field text-xs"
           />
         </div>
 
@@ -209,14 +209,14 @@ export function DailyHarvestModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 border border-stone-300 rounded-xl text-xs font-semibold text-stone-700 hover:bg-stone-100"
+            className="btn-secondary"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={loading}
-            className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+            className="btn-primary"
           >
             <CheckCircle2 className="w-4 h-4" />
             {loading ? 'Recording...' : 'Record Daily Harvest'}

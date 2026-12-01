@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useFarm } from '@/context/FarmContext';
 import { Modal } from '@/components/common/Modal';
+import { PageHeader, PageShell, Section } from '@/components/layout/PageLayout';
 import {
   Droplets,
   Plus,
@@ -98,55 +99,47 @@ export default function IrrigationPage() {
   const totalCostAll = logs.reduce((s, l) => s + l.cost, 0);
 
   return (
-    <div className="space-y-6 pb-12">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm">
-        <div>
-          <h1 className="text-2xl font-bold text-stone-900 tracking-tight flex items-center gap-2">
-            <span>Irrigation & Water Management</span>
-            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">
-              सिंचाई व जल प्रबंधन
-            </span>
-          </h1>
-          <p className="text-xs sm:text-sm text-stone-500 mt-1">
-            Track canal rotation schedules, tubewell hours, electricity units, and irrigation costs.
-          </p>
-        </div>
-
-        <button
-          onClick={() => {
-            setErrorMsg('');
-            setIsModalOpen(true);
-          }}
-          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors shadow-sm shadow-blue-700/20"
-        >
-          <Plus className="w-4 h-4" /> Log Irrigation (सिंचाई दर्ज करें)
-        </button>
-      </div>
+    <PageShell>
+      <PageHeader
+        title="Irrigation & Water Management · सिंचाई व जल प्रबंधन"
+        subtitle="Track canal rotation schedules, tubewell hours, electricity units, and irrigation costs."
+        actions={(
+          <button
+            onClick={() => {
+              setErrorMsg('');
+              setIsModalOpen(true);
+            }}
+            className="btn-primary text-xs sm:text-sm"
+          >
+            <Plus className="w-4 h-4" /> Log Irrigation (सिंचाई दर्ज करें)
+          </button>
+        )}
+      />
 
       {/* Summary KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-sm">
+        <div className="card p-4">
           <span className="text-xs font-bold text-stone-500 uppercase">Irrigation Events</span>
           <p className="text-2xl font-black text-stone-900 mt-1">{logs.length} Cycles</p>
         </div>
-        <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-sm">
+        <div className="card p-4">
           <span className="text-xs font-bold text-stone-500 uppercase">Total Watering Hours</span>
           <p className="text-2xl font-black text-blue-700 mt-1">{totalHoursAll.toFixed(1)} hrs</p>
         </div>
-        <div className="bg-blue-50 p-4 rounded-xl border border-blue-200 shadow-sm">
+        <div className="bg-blue-50 p-4 rounded-xl border border-blue-200 shadow-card">
           <span className="text-xs font-bold text-blue-800 uppercase">Total Irrigation Cost</span>
           <p className="text-2xl font-black text-blue-950 mt-1">₹{totalCostAll.toLocaleString()}</p>
         </div>
       </div>
 
       {errorMsg && (
-        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-sm flex items-center gap-2">
+        <div className="alert-error">
           <AlertTriangle className="w-5 h-5 flex-shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
       {successMsg && (
-        <div className="p-3 bg-blue-50 border border-blue-200 text-blue-800 rounded-xl text-sm flex items-center justify-between">
+        <div className="alert-success justify-between">
           <span className="flex items-center gap-2">
             <CheckCircle className="w-4 h-4" /> {successMsg}
           </span>
@@ -157,54 +150,54 @@ export default function IrrigationPage() {
       )}
 
       {/* Irrigation Log Table */}
-      <div className="bg-white rounded-2xl border border-stone-200/90 shadow-sm overflow-hidden">
+      <Section bodyClassName="">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-stone-50 text-stone-600 font-semibold uppercase tracking-wider border-b border-stone-200">
+            <thead className="table-head border-b border-stone-200">
               <tr>
-                <th className="p-3.5">Date</th>
-                <th className="p-3.5">Field (Khet)</th>
-                <th className="p-3.5">Source</th>
-                <th className="p-3.5">Duration</th>
-                <th className="p-3.5">Power / Fuel</th>
-                <th className="p-3.5">Cost (₹)</th>
-                <th className="p-3.5">Observations</th>
+                <th className="table-th">Date</th>
+                <th className="table-th">Field (Khet)</th>
+                <th className="table-th">Source</th>
+                <th className="table-th">Duration</th>
+                <th className="table-th">Power / Fuel</th>
+                <th className="table-th">Cost (₹)</th>
+                <th className="table-th">Observations</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
               {logs.map((log) => (
-                <tr key={log.id} className="hover:bg-stone-50/60 transition-colors">
-                  <td className="p-3.5 font-medium text-stone-900">
+                <tr key={log.id} className="table-row">
+                  <td className="table-td font-medium text-stone-900">
                     {new Date(log.date).toLocaleDateString('en-IN', {
                       day: 'numeric',
                       month: 'short',
                       year: 'numeric',
                     })}
                   </td>
-                  <td className="p-3.5 font-bold text-stone-800">
+                  <td className="table-td font-bold text-stone-800">
                     {log.field?.name}
                     <span className="block text-[11px] font-normal text-stone-400">
                       {log.farm?.name}
                     </span>
                   </td>
-                  <td className="p-3.5">
+                  <td className="table-td">
                     <span className="inline-flex items-center gap-1 font-semibold text-blue-900 bg-blue-50 px-2 py-0.5 rounded">
                       <Droplets className="w-3 h-3 text-blue-600" />
                       {log.source}
                     </span>
                   </td>
-                  <td className="p-3.5 font-extrabold text-stone-900">
+                  <td className="table-td font-extrabold text-stone-900">
                     {log.durationHours} hrs
                   </td>
-                  <td className="p-3.5 text-stone-600">
+                  <td className="table-td text-stone-600">
                     {log.electricityUnits > 0 && `${log.electricityUnits} kWh`}
                     {log.fuelLitres > 0 && `${log.fuelLitres} L diesel`}
                     {!log.electricityUnits && !log.fuelLitres && 'Gravity / Canal'}
                   </td>
-                  <td className="p-3.5 font-bold text-stone-900">
+                  <td className="table-td font-bold text-stone-900">
                     {log.cost > 0 ? `₹${log.cost.toLocaleString()}` : 'Free / Gravity'}
                   </td>
-                  <td className="p-3.5 text-stone-500 italic">
+                  <td className="table-td whitespace-normal text-stone-500 italic">
                     {log.notes || '—'}
                   </td>
                 </tr>
@@ -212,7 +205,7 @@ export default function IrrigationPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </Section>
 
       {/* Modal: Log Irrigation */}
       <Modal
@@ -224,13 +217,13 @@ export default function IrrigationPage() {
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Farm *
               </label>
               <select
                 value={form.farmId}
                 onChange={(e) => setForm({ ...form, farmId: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white font-medium"
+                className="select-field"
               >
                 {farms.map((f) => (
                   <option key={f.id} value={f.id}>
@@ -240,13 +233,13 @@ export default function IrrigationPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Field (Khet) *
               </label>
               <select
                 value={form.fieldId}
                 onChange={(e) => setForm({ ...form, fieldId: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white font-medium"
+                className="select-field"
               >
                 {fields.map((f) => (
                   <option key={f.id} value={f.id}>
@@ -259,7 +252,7 @@ export default function IrrigationPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Date *
               </label>
               <input
@@ -267,17 +260,17 @@ export default function IrrigationPage() {
                 required
                 value={form.date}
                 onChange={(e) => setForm({ ...form, date: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Water Source *
               </label>
               <select
                 value={form.source}
                 onChange={(e) => setForm({ ...form, source: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white font-medium"
+                className="select-field"
               >
                 <option value="Canal">Canal (नहर)</option>
                 <option value="Tubewell">Tubewell (नलकूप)</option>
@@ -288,7 +281,7 @@ export default function IrrigationPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Duration (Hours) *
               </label>
               <input
@@ -297,14 +290,14 @@ export default function IrrigationPage() {
                 required
                 value={form.durationHours}
                 onChange={(e) => setForm({ ...form, durationHours: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none font-bold"
+                className="input-field font-bold"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Electricity / Fuel Cost (₹)
               </label>
               <input
@@ -312,11 +305,11 @@ export default function IrrigationPage() {
                 placeholder="e.g. 450"
                 value={form.cost}
                 onChange={(e) => setForm({ ...form, cost: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Electricity Units / Fuel Litres
               </label>
               <input
@@ -325,13 +318,13 @@ export default function IrrigationPage() {
                 placeholder="Units / Litres"
                 value={form.electricityUnits}
                 onChange={(e) => setForm({ ...form, electricityUnits: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Watering Remarks
             </label>
             <input
@@ -339,7 +332,7 @@ export default function IrrigationPage() {
               placeholder="e.g. First Kor watering at CR1 tillering stage"
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+              className="input-field"
             />
           </div>
 
@@ -347,19 +340,19 @@ export default function IrrigationPage() {
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 border border-stone-300 rounded-xl text-sm font-semibold text-stone-700 hover:bg-stone-100"
+              className="btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow-sm"
+              className="btn-primary"
             >
               Save Irrigation Log
             </button>
           </div>
         </form>
       </Modal>
-    </div>
+    </PageShell>
   );
 }

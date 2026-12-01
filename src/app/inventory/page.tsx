@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useFarm } from '@/context/FarmContext';
 import { StatusBadge } from '@/components/common/Badge';
 import { Modal } from '@/components/common/Modal';
+import { PageHeader, PageShell, Section } from '@/components/layout/PageLayout';
 import {
   Package,
   Plus,
@@ -147,66 +148,61 @@ export default function InventoryPage() {
   const totalHarvestedQuintals = harvestLogs.reduce((s, h) => s + h.quantity, 0);
 
   return (
-    <div className="space-y-6 pb-12">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm">
-        <div>
-          <h1 className="text-2xl font-bold text-stone-900 tracking-tight flex items-center gap-2">
-            <span>Harvest & Inventory Stock</span>
-            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800">
+    <PageShell>
+      <PageHeader
+        title="Harvest & Inventory Stock"
+        subtitle="Track harvested crops in barn/storage and input materials (Seeds, Fertilizers, Sprays)."
+        actions={(
+          <>
+            <span className="chip-brand">
               उपज भंडार व खाद-बीज स्टॉक
             </span>
-          </h1>
-          <p className="text-xs sm:text-sm text-stone-500 mt-1">
-            Track harvested crops in barn/storage and input materials (Seeds, Fertilizers, Sprays).
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            onClick={() => {
-              setErrorMsg('');
-              setIsSupplyModalOpen(true);
-            }}
-            className="px-3.5 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors border border-stone-200"
-          >
-            <Plus className="w-4 h-4" /> Add Seed / Fertilizer Supply
-          </button>
-          <button
-            onClick={() => {
-              setErrorMsg('');
-              setIsHarvestModalOpen(true);
-            }}
-            className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors shadow-sm shadow-purple-700/20"
-          >
-            <PackageCheck className="w-4 h-4" /> Record Harvest Yield (फसल कटाई दर्ज करें)
-          </button>
-        </div>
-      </div>
+            <button
+              onClick={() => {
+                setErrorMsg('');
+                setIsSupplyModalOpen(true);
+              }}
+              className="btn-secondary text-xs sm:text-sm"
+            >
+              <Plus className="w-4 h-4" /> Add Seed / Fertilizer Supply
+            </button>
+            <button
+              onClick={() => {
+                setErrorMsg('');
+                setIsHarvestModalOpen(true);
+              }}
+              className="btn-primary text-xs sm:text-sm"
+            >
+              <PackageCheck className="w-4 h-4" /> Record Harvest Yield (फसल कटाई दर्ज करें)
+            </button>
+          </>
+        )}
+      />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-sm">
+        <div className="card p-4">
           <span className="text-xs font-bold text-stone-500 uppercase">Total Harvested</span>
           <p className="text-2xl font-black text-purple-900 mt-1">{totalHarvestedQuintals} Quintals</p>
         </div>
-        <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-sm">
+        <div className="card p-4">
           <span className="text-xs font-bold text-stone-500 uppercase">Warehouse Items</span>
           <p className="text-2xl font-black text-stone-900 mt-1">{inventoryItems.length} SKUs in Store</p>
         </div>
-        <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-sm">
+        <div className="card p-4">
           <span className="text-xs font-bold text-stone-500 uppercase">Harvest Lots</span>
           <p className="text-2xl font-black text-stone-900 mt-1">{harvestLogs.length} Completed Batches</p>
         </div>
       </div>
 
       {errorMsg && (
-        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-sm flex items-center gap-2">
+        <div className="alert-error">
           <AlertTriangle className="w-5 h-5 flex-shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
       {successMsg && (
-        <div className="p-3 bg-blue-50 border border-blue-200 text-blue-800 rounded-xl text-sm flex items-center justify-between">
+        <div className="alert-success justify-between">
           <span className="flex items-center gap-2">
             <CheckCircle className="w-4 h-4" /> {successMsg}
           </span>
@@ -217,11 +213,10 @@ export default function InventoryPage() {
       )}
 
       {/* Section 1: Current Store Inventory (Fertilizers, Seeds, Harvested Grain) */}
-      <div className="space-y-3">
-        <h2 className="text-base font-bold text-stone-900 flex items-center gap-2">
-          <Warehouse className="w-4 h-4 text-blue-600" /> Current Warehouse & Farm Godown Stock
-        </h2>
-
+      <Section
+        title="Current Warehouse & Farm Godown Stock"
+        icon={<Warehouse className="w-4 h-4 text-brand-600" />}
+      >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {inventoryItems.map((item) => {
             const isLow = item.quantity <= item.minStockAlert;
@@ -230,13 +225,13 @@ export default function InventoryPage() {
               <div
                 key={item.id}
                 className={`p-4 rounded-2xl border transition-all ${
-                  isLow ? 'bg-rose-50/40 border-rose-200' : 'bg-white border-stone-200/90 shadow-sm'
+                  isLow ? 'bg-rose-50/40 border-rose-200' : 'card border-stone-200/80'
                 }`}
               >
                 <div className="flex items-start justify-between">
                   <div>
                     <h3 className="font-bold text-stone-900 text-sm">{item.name}</h3>
-                    <span className="text-[10px] font-bold text-stone-600 bg-stone-100 px-2 py-0.5 rounded uppercase mt-0.5 inline-block">
+                    <span className="chip-neutral mt-0.5">
                       {item.category.replace('_', ' ')}
                     </span>
                   </div>
@@ -268,60 +263,58 @@ export default function InventoryPage() {
             );
           })}
         </div>
-      </div>
+      </Section>
 
       {/* Section 2: Harvest History Table */}
-      <div className="space-y-3 pt-4">
-        <h2 className="text-base font-bold text-stone-900 flex items-center gap-2">
-          <PackageCheck className="w-4 h-4 text-purple-600" /> Harvested Crop History
-        </h2>
-
-        <div className="bg-white rounded-2xl border border-stone-200/90 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
+      <Section
+        title="Harvested Crop History"
+        icon={<PackageCheck className="w-4 h-4 text-purple-600" />}
+        bodyClassName=""
+      >
+        <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-stone-50 text-stone-600 font-semibold uppercase tracking-wider border-b border-stone-200">
+              <thead className="table-head border-b border-stone-200">
                 <tr>
-                  <th className="p-3.5">Harvest Date</th>
-                  <th className="p-3.5">Crop</th>
-                  <th className="p-3.5">Field (Khet)</th>
-                  <th className="p-3.5">Quantity Produced</th>
-                  <th className="p-3.5">Storage Location</th>
-                  <th className="p-3.5">Quality / Notes</th>
+                  <th className="table-th">Harvest Date</th>
+                  <th className="table-th">Crop</th>
+                  <th className="table-th">Field (Khet)</th>
+                  <th className="table-th">Quantity Produced</th>
+                  <th className="table-th">Storage Location</th>
+                  <th className="table-th">Quality / Notes</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {harvestLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-stone-50/60 transition-colors">
-                    <td className="p-3.5 font-medium text-stone-900">
+                  <tr key={log.id} className="table-row">
+                    <td className="table-td font-medium text-stone-900">
                       {new Date(log.harvestDate).toLocaleDateString('en-IN', {
                         day: 'numeric',
                         month: 'short',
                         year: 'numeric',
                       })}
                     </td>
-                    <td className="p-3.5 font-bold text-blue-900 flex items-center gap-1.5">
-                      <Sprout className="w-4 h-4 text-blue-600" />
+                    <td className="table-td font-bold text-brand-900 flex items-center gap-1.5">
+                      <Sprout className="w-4 h-4 text-brand-600" />
                       {log.crop?.name}
                     </td>
-                    <td className="p-3.5 text-stone-800 font-medium">
+                    <td className="table-td text-stone-800 font-medium">
                       {log.field?.name}
                     </td>
-                    <td className="p-3.5 font-extrabold text-stone-900 text-sm">
+                    <td className="table-td font-extrabold text-stone-900 text-sm">
                       {log.quantity} {log.unit}
                     </td>
-                    <td className="p-3.5 text-stone-600">
+                    <td className="table-td text-stone-600">
                       {log.storageLocation || 'Barn'}
                     </td>
-                    <td className="p-3.5 text-stone-500 italic">
+                    <td className="table-td text-stone-500 italic">
                       {log.notes || 'Grade A grain'}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
         </div>
-      </div>
+      </Section>
 
       {/* Modal: Record Harvest */}
       <Modal
@@ -332,7 +325,7 @@ export default function InventoryPage() {
       >
         <form onSubmit={handleRecordHarvest} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Select Crop to Harvest *
             </label>
             <select
@@ -345,7 +338,7 @@ export default function InventoryPage() {
                   fieldId: found ? found.fieldId : harvestForm.fieldId,
                 });
               }}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500/40 focus:outline-none bg-white font-medium"
+              className="select-field"
             >
               {crops.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -357,7 +350,7 @@ export default function InventoryPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Harvest Date *
               </label>
               <input
@@ -365,11 +358,11 @@ export default function InventoryPage() {
                 required
                 value={harvestForm.harvestDate}
                 onChange={(e) => setHarvestForm({ ...harvestForm, harvestDate: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Quantity Harvested (Quintals) *
               </label>
               <input
@@ -379,13 +372,13 @@ export default function InventoryPage() {
                 placeholder="e.g. 84.5"
                 value={harvestForm.quantity}
                 onChange={(e) => setHarvestForm({ ...harvestForm, quantity: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500/40 focus:outline-none font-extrabold text-base text-purple-900"
+                className="input-field font-extrabold text-purple-900"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Storage Location
             </label>
             <input
@@ -393,12 +386,12 @@ export default function InventoryPage() {
               placeholder="e.g. Farm Godown 1, Gunny Bags in Barn"
               value={harvestForm.storageLocation}
               onChange={(e) => setHarvestForm({ ...harvestForm, storageLocation: e.target.value })}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500/40 focus:outline-none"
+              className="input-field"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Harvest Notes / Grain Moisture
             </label>
             <input
@@ -406,7 +399,7 @@ export default function InventoryPage() {
               placeholder="e.g. Moisture 10%, cleaned, sun-dried"
               value={harvestForm.notes}
               onChange={(e) => setHarvestForm({ ...harvestForm, notes: e.target.value })}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500/40 focus:outline-none"
+              className="input-field"
             />
           </div>
 
@@ -414,13 +407,13 @@ export default function InventoryPage() {
             <button
               type="button"
               onClick={() => setIsHarvestModalOpen(false)}
-              className="px-4 py-2 border border-stone-300 rounded-xl text-sm font-semibold text-stone-700 hover:bg-stone-100"
+              className="btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-semibold shadow-sm"
+              className="btn-primary"
             >
               Save Harvest
             </button>
@@ -438,13 +431,13 @@ export default function InventoryPage() {
         <form onSubmit={handleAddSupply} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Farm *
               </label>
               <select
                 value={supplyForm.farmId}
                 onChange={(e) => setSupplyForm({ ...supplyForm, farmId: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white font-medium"
+                className="select-field"
               >
                 {farms.map((f) => (
                   <option key={f.id} value={f.id}>
@@ -454,13 +447,13 @@ export default function InventoryPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Category *
               </label>
               <select
                 value={supplyForm.category}
                 onChange={(e) => setSupplyForm({ ...supplyForm, category: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white font-medium"
+                className="select-field"
               >
                 <option value="FERTILIZER">Fertilizer (खाद - Urea/DAP)</option>
                 <option value="SEED">Seed Stock (बीज)</option>
@@ -472,7 +465,7 @@ export default function InventoryPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Item Name *
             </label>
             <input
@@ -481,13 +474,13 @@ export default function InventoryPage() {
               placeholder="e.g. IFFCO Neem Coated Urea (45kg)"
               value={supplyForm.name}
               onChange={(e) => setSupplyForm({ ...supplyForm, name: e.target.value })}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+              className="input-field"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Quantity *
               </label>
               <input
@@ -497,11 +490,11 @@ export default function InventoryPage() {
                 placeholder="e.g. 20"
                 value={supplyForm.quantity}
                 onChange={(e) => setSupplyForm({ ...supplyForm, quantity: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none font-bold"
+                className="input-field font-bold"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Unit *
               </label>
               <input
@@ -509,18 +502,18 @@ export default function InventoryPage() {
                 placeholder="Bag (50kg) / Litre / Kg"
                 value={supplyForm.unit}
                 onChange={(e) => setSupplyForm({ ...supplyForm, unit: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Low Stock Alert Limit
               </label>
               <input
                 type="number"
                 value={supplyForm.minStockAlert}
                 onChange={(e) => setSupplyForm({ ...supplyForm, minStockAlert: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
           </div>
@@ -529,19 +522,19 @@ export default function InventoryPage() {
             <button
               type="button"
               onClick={() => setIsSupplyModalOpen(false)}
-              className="px-4 py-2 border border-stone-300 rounded-xl text-sm font-semibold text-stone-700 hover:bg-stone-100"
+              className="btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow-sm"
+              className="btn-primary"
             >
               Save Stock
             </button>
           </div>
         </form>
       </Modal>
-    </div>
+    </PageShell>
   );
 }

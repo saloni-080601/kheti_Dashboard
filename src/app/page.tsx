@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, BarChart3, Coins, Receipt, Sprout, TrendingUp, Truck, Users, type LucideIcon } from 'lucide-react';
 import { useFarm } from '@/context/FarmContext';
+import { PageHeader, PageShell, Section } from '@/components/layout/PageLayout';
 
 type CropSummary = {
   id: string;
@@ -116,36 +117,38 @@ export default function DashboardPage() {
   }).format(new Date(value));
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 pb-12">
-      <header className="flex flex-col justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-stone-900"><Sprout className="h-6 w-6 text-blue-600" /> Crop Income Dashboard</h1>
-          <p className="mt-1 text-sm text-stone-500">All-time totals from Crop Management records.</p>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <button type="button" aria-expanded={showDailyFinancials} onClick={() => setShowDailyFinancials((visible) => !visible)} className="flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100">
-            <BarChart3 className="h-4 w-4" /> Daily Revenue & Expense
-          </button>
-          <Link href="/crops" className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">
-            Open Crop Management <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-      </header>
+    <PageShell>
+      <PageHeader
+        title="Crop Income Dashboard"
+        subtitle="All-time totals from Crop Management records."
+        icon={<Sprout className="h-6 w-6 text-brand-600" />}
+        actions={(
+          <>
+            <button type="button" aria-expanded={showDailyFinancials} onClick={() => setShowDailyFinancials((visible) => !visible)} className="btn-soft">
+              <BarChart3 className="h-4 w-4" /> Daily Revenue & Expense
+            </button>
+            <Link href="/crops" className="btn-primary">
+              Open Crop Management <ArrowRight className="h-4 w-4" />
+            </Link>
+          </>
+        )}
+      />
 
-      {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</div>}
+      {error && <div className="alert-error">{error}</div>}
 
-      {showDailyFinancials && <section className="space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 shadow-sm">
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-          <div>
-            <h2 className="text-lg font-bold text-emerald-950">Daily Average Revenue & Expense</h2>
-            <p className="mt-1 text-sm text-emerald-800">All crops combined · average uses every calendar day in the selected period.</p>
-          </div>
+      {showDailyFinancials && <Section
+        tone="emerald"
+        title="Daily Average Revenue & Expense"
+        subtitle="All crops combined · average uses every calendar day in the selected period."
+        bodyClassName="space-y-4 p-5"
+        actions={(
           <div className="flex flex-wrap items-end gap-3">
-            <label className="text-xs font-semibold text-stone-700">From<input type="date" value={period.startDate} max={period.endDate} onChange={(event) => setPeriod((value) => ({ ...value, startDate: event.target.value }))} className="mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm" /></label>
-            <label className="text-xs font-semibold text-stone-700">To<input type="date" value={period.endDate} min={period.startDate} max={todayInIndia()} onChange={(event) => setPeriod((value) => ({ ...value, endDate: event.target.value }))} className="mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm" /></label>
+            <label className="label-field">From<input type="date" value={period.startDate} max={period.endDate} onChange={(event) => setPeriod((value) => ({ ...value, startDate: event.target.value }))} className="input-field mt-1" /></label>
+            <label className="label-field">To<input type="date" value={period.endDate} min={period.startDate} max={todayInIndia()} onChange={(event) => setPeriod((value) => ({ ...value, endDate: event.target.value }))} className="input-field mt-1" /></label>
           </div>
-        </div>
-        {dailyError && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{dailyError}</p>}
+        )}
+      >
+        {dailyError && <p className="alert-error">{dailyError}</p>}
         {dailyLoading && <p className="text-sm text-stone-500">Calculating selected period…</p>}
         {dailyFinancials && !dailyLoading && <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -155,7 +158,7 @@ export default function DashboardPage() {
             <DashboardMetric title="Total Expense · Period" value={currency(dailyFinancials.expenseTotal)} icon={Receipt} />
             <DashboardMetric title="Net Profit · Period" value={currency(dailyFinancials.revenueTotal - dailyFinancials.expenseTotal)} icon={TrendingUp} primary />
           </div>
-          <div className="rounded-xl border border-emerald-100 bg-white p-4">
+          <div className="rounded-xl border border-brand-100 bg-white p-4">
             <div className="mb-2 flex items-center justify-between text-sm"><h3 className="font-bold text-stone-800">Expense breakdown</h3><span className="text-stone-500">{dailyFinancials.days} days</span></div>
             <div className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
               {Object.entries(dailyFinancials.categories).sort(([a], [b]) => a.localeCompare(b)).map(([category, amount]) => <div key={category} className="flex items-center justify-between gap-3 rounded-lg bg-stone-50 px-3 py-2"><span className="text-stone-600">{category === 'LABOUR' ? 'Labour' : category === 'FERTILIZERS' ? 'Fertilizer' : category === 'PESTICIDES' ? 'Spray / Pesticide' : category.replaceAll('_', ' ')}</span><span className="text-right"><strong className="block text-stone-900">{currency(amount)}</strong><span className="text-xs text-stone-500">{currency(amount / dailyFinancials.days)} / day</span></span></div>)}
@@ -163,10 +166,10 @@ export default function DashboardPage() {
             </div>
           </div>
         </>}
-      </section>}
+      </Section>}
 
       {loading && !data ? (
-        <div className="rounded-2xl border border-stone-200 bg-white p-12 text-center text-stone-500">Loading crop totals…</div>
+        <div className="card p-12 text-center text-stone-500">Loading crop totals…</div>
       ) : data && (
         <>
           <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -177,14 +180,12 @@ export default function DashboardPage() {
             <DashboardMetric title="Total Commission" value={currency(data.totals.commission)} icon={Receipt} />
           </section>
 
-          <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
-            <div className="flex items-center justify-between border-b border-stone-200 bg-stone-50 px-5 py-4">
-              <div>
-                <h2 className="font-bold text-stone-900">Crop-wise Income</h2>
-                <p className="mt-0.5 text-xs text-stone-500">Each planting cycle is listed separately.</p>
-              </div>
-              <span className="text-sm text-stone-500">{data.crops.length} crop cycles</span>
-            </div>
+          <Section
+            title="Crop-wise Income"
+            subtitle="Each planting cycle is listed separately."
+            bodyClassName=""
+            actions={<span className="text-sm text-stone-500">{data.crops.length} crop cycles</span>}
+          >
 
             {data.crops.length === 0 ? (
               <div className="p-12 text-center">
@@ -194,38 +195,38 @@ export default function DashboardPage() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[900px] text-left text-sm">
-                  <thead className="border-b border-stone-200 text-xs text-stone-500">
+                  <thead className="table-head border-b border-stone-200">
                     <tr>
-                      <th className="px-4 py-3">Crop / Plot</th>
-                      <th className="px-4 py-3">Planting Date</th>
-                      <th className="px-4 py-3 text-right">Total Production</th>
-                      <th className="px-4 py-3 text-right">Average Rate</th>
-                      <th className="px-4 py-3 text-right">Gross Sales</th>
-                      <th className="px-4 py-3 text-right">Net Income</th>
+                      <th className="table-th">Crop / Plot</th>
+                      <th className="table-th">Planting Date</th>
+                      <th className="table-th text-right">Total Production</th>
+                      <th className="table-th text-right">Average Rate</th>
+                      <th className="table-th text-right">Gross Sales</th>
+                      <th className="table-th text-right">Net Income</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100">
                     {data.crops.map((crop) => (
-                      <tr key={crop.id} className="hover:bg-stone-50">
-                        <td className="px-4 py-3">
+                      <tr key={crop.id} className="table-row">
+                        <td className="table-td">
                           <p className="font-semibold text-stone-900">{cropLabel(crop.name)}</p>
                           <p className="text-xs text-stone-500">{crop.field}</p>
                         </td>
-                        <td className="px-4 py-3 text-stone-600">{date(crop.sowingDate)}</td>
-                        <td className="px-4 py-3 text-right font-medium">{crop.totalProduction.toLocaleString('en-IN')} {cropUnit(crop.name)}</td>
-                        <td className="px-4 py-3 text-right">{currency(crop.averageRate)} / {cropUnit(crop.name) === 'crates' ? 'crate' : 'kg'}</td>
-                        <td className="px-4 py-3 text-right">{currency(crop.grossSales)}</td>
-                        <td className="px-4 py-3 text-right font-bold text-blue-700">{currency(crop.netIncome)}</td>
+                        <td className="table-td text-stone-600">{date(crop.sowingDate)}</td>
+                        <td className="table-td text-right font-medium">{crop.totalProduction.toLocaleString('en-IN')} {cropUnit(crop.name)}</td>
+                        <td className="table-td text-right">{currency(crop.averageRate)} / {cropUnit(crop.name) === 'crates' ? 'crate' : 'kg'}</td>
+                        <td className="table-td text-right">{currency(crop.grossSales)}</td>
+                        <td className="table-td text-right font-bold text-brand-700">{currency(crop.netIncome)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
-          </section>
+          </Section>
         </>
       )}
-    </main>
+    </PageShell>
   );
 }
 
@@ -236,12 +237,12 @@ function DashboardMetric({ title, value, icon: Icon, primary = false }: {
   primary?: boolean;
 }) {
   return (
-    <div className={`rounded-2xl border p-4 shadow-sm ${primary ? 'border-blue-200 bg-blue-50' : 'border-stone-200 bg-white'}`}>
+    <div className={`rounded-2xl border p-4 shadow-card ${primary ? 'border-brand-200 bg-brand-50' : 'border-stone-200 bg-white'}`}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">{title}</p>
-        <Icon className={`h-5 w-5 ${primary ? 'text-blue-600' : 'text-stone-400'}`} />
+        <Icon className={`h-5 w-5 ${primary ? 'text-brand-600' : 'text-stone-400'}`} />
       </div>
-      <p className={`mt-2 text-2xl font-black ${primary ? 'text-blue-800' : 'text-stone-900'}`}>{value}</p>
+      <p className={`mt-2 text-2xl font-black ${primary ? 'text-brand-800' : 'text-stone-900'}`}>{value}</p>
     </div>
   );
 }

@@ -416,26 +416,83 @@ export async function PUT(request: NextRequest) {
       });
     }
 
-    const updatedCrop = await prisma.crop.update({
-      where: { id },
-      data: {
-        ...(status ? { status } : {}),
-        ...(name !== undefined ? { name: String(name).trim() } : {}),
-        ...(fieldId !== undefined ? { fieldId } : {}),
-        ...(updatedArea !== undefined ? { area: updatedArea } : {}),
-        ...(targetYield !== undefined ? { targetYield: targetYield === null || targetYield === '' ? null : Number(targetYield) } : {}),
-        currentStageNumber: newStageNumber,
-        currentStageName: newStageName,
-        estDaysToHarvest: newDaysToHarvest,
-        ...(sowingDate ? { sowingDate: new Date(sowingDate) } : {}),
-        ...(actualFirstHarvest ? { actualFirstHarvest: new Date(actualFirstHarvest) } : {}),
-        ...(actualHarvestDate ? { actualHarvestDate: new Date(actualHarvestDate) } : {}),
-        ...(notes !== undefined ? { notes } : {}),
-      },
-      include: {
-        stages: { orderBy: { stageNumber: 'asc' } },
-        reminders: true,
-      },
+    const nextCropName = name !== undefined ? String(name).trim() : existingCrop.name;
+    const cropNameChanged = nextCropName !== existingCrop.name;
+    const updatedCrop = await prisma.$transaction(async (tx) => {
+      const crop = await tx.crop.update({
+        where: { id },
+        data: {
+          ...(status ? { status } : {}),
+          ...(name !== undefined ? { name: nextCropName } : {}),
+          ...(fieldId !== undefined ? { fieldId } : {}),
+          ...(updatedArea !== undefined ? { area: updatedArea } : {}),
+          ...(targetYield !== undefined ? { targetYield: targetYield === null || targetYield === '' ? null : Number(targetYield) } : {}),
+          currentStageNumber: newStageNumber,
+          currentStageName: newStageName,
+          estDaysToHarvest: newDaysToHarvest,
+          ...(sowingDate ? { sowingDate: new Date(sowingDate) } : {}),
+          ...(actualFirstHarvest ? { actualFirstHarvest: new Date(actualFirstHarvest) } : {}),
+          ...(actualHarvestDate ? { actualHarvestDate: new Date(actualHarvestDate) } : {}),
+          ...(notes !== undefined ? { notes } : {}),
+        },
+        include: {
+          stages: { orderBy: { stageNumber: 'asc' } },
+          reminders: true,
+        },
+      });
+
+      if (cropNameChanged) {
+        const renameText = (value: string | null | undefined) =>
+          value?.split(existingCrop.name).join(nextCropName) ?? value;
+
+        // Keep names saved as text in crop-linked history in sync with the crop.
+        const [expenses, activities, reminders, stages, inventoryLots] = await Promise.all([
+          tx.expense.findMany({ where: { cropId: id } }),
+          tx.activity.findMany({ where: { cropId: id } }),
+          tx.farmReminder.findMany({ where: { cropId: id } }),
+          tx.cropStage.findMany({ where: { cropId: id } }),
+          tx.inventoryItem.findMany({
+            where: {
+              farmId: existingCrop.farmId,
+              category: 'CROP_HARVEST',
+              name: { startsWith: `${existingCrop.name} (Lot:` },
+            },
+          }),
+        ]);
+
+        await Promise.all([
+          ...expenses.map((record) => tx.expense.update({
+            where: { id: record.id },
+            data: { title: renameText(record.title)!, notes: renameText(record.notes) },
+          })),
+          ...activities.map((record) => tx.activity.update({
+            where: { id: record.id },
+            data: { title: renameText(record.title)!, notes: renameText(record.notes) },
+          })),
+          ...reminders.map((record) => tx.farmReminder.update({
+            where: { id: record.id },
+            data: { title: renameText(record.title)!, notes: renameText(record.notes) },
+          })),
+          ...stages.map((record) => tx.cropStage.update({
+            where: { id: record.id },
+            data: {
+              stageName: renameText(record.stageName)!,
+              hindiName: renameText(record.hindiName),
+              materialItems: renameText(record.materialItems),
+              notes: renameText(record.notes),
+            },
+          })),
+          ...inventoryLots.map((record) => tx.inventoryItem.update({
+            where: { id: record.id },
+            data: {
+              name: renameText(record.name)!,
+              notes: renameText(record.notes),
+            },
+          })),
+        ]);
+      }
+
+      return crop;
     });
 
     return NextResponse.json(updatedCrop);

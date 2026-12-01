@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useFarm } from '@/context/FarmContext';
 import { StatusBadge } from '@/components/common/Badge';
 import { Modal } from '@/components/common/Modal';
+import { PageHeader, PageShell, Section } from '@/components/layout/PageLayout';
 import {
   Tractor,
   Plus,
@@ -146,39 +147,31 @@ export default function MachineryPage() {
   };
 
   return (
-    <div className="space-y-6 pb-12">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm">
-        <div>
-          <h1 className="text-2xl font-bold text-stone-900 tracking-tight flex items-center gap-2">
-            <span>Machinery, Implements & Fuel</span>
-            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">
-              ट्रैक्टर, यंत्र व डीजल हिसाब
-            </span>
-          </h1>
-          <p className="text-xs sm:text-sm text-stone-500 mt-1">
-            Manage tractors, harvesters, implements, operating hours, fuel consumption, and rental fees.
-          </p>
-        </div>
-
-        <button
-          onClick={() => {
-            setErrorMsg('');
-            setIsAddMachineModalOpen(true);
-          }}
-          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors shadow-sm shadow-blue-700/20"
-        >
-          <Plus className="w-4 h-4" /> Add Machine / Implement (यंत्र जोड़ें)
-        </button>
-      </div>
+    <PageShell>
+      <PageHeader
+        title="Machinery, Implements & Fuel · ट्रैक्टर, यंत्र व डीजल हिसाब"
+        subtitle="Manage tractors, harvesters, implements, operating hours, fuel consumption, and rental fees."
+        actions={(
+          <button
+            onClick={() => {
+              setErrorMsg('');
+              setIsAddMachineModalOpen(true);
+            }}
+            className="btn-primary text-xs sm:text-sm"
+          >
+            <Plus className="w-4 h-4" /> Add Machine / Implement (यंत्र जोड़ें)
+          </button>
+        )}
+      />
 
       {errorMsg && (
-        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-sm flex items-center gap-2">
+        <div className="alert-error">
           <AlertTriangle className="w-5 h-5 flex-shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
       {successMsg && (
-        <div className="p-3 bg-blue-50 border border-blue-200 text-blue-800 rounded-xl text-sm flex items-center justify-between">
+        <div className="alert-success justify-between">
           <span className="flex items-center gap-2">
             <CheckCircle className="w-4 h-4" /> {successMsg}
           </span>
@@ -189,11 +182,12 @@ export default function MachineryPage() {
       )}
 
       {/* Machinery Cards */}
+      <Section>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {machinery.map((item) => (
           <div
             key={item.id}
-            className="bg-white rounded-2xl border border-stone-200/90 shadow-sm flex flex-col overflow-hidden hover:border-blue-300 transition-all"
+            className="card-interactive flex flex-col overflow-hidden hover:border-brand-300 transition-all"
           >
             <div className="p-5 border-b border-stone-100 space-y-2">
               <div className="flex items-start justify-between">
@@ -311,7 +305,7 @@ export default function MachineryPage() {
                   setErrorMsg('');
                   setIsLogUsageModalOpen(true);
                 }}
-                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
+                className="px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
               >
                 <Clock className="w-3.5 h-3.5" /> Log Hours & Fuel
               </button>
@@ -319,6 +313,7 @@ export default function MachineryPage() {
           </div>
         ))}
       </div>
+      </Section>
 
       {/* Modal: Add Machinery */}
       <Modal
@@ -330,13 +325,13 @@ export default function MachineryPage() {
         <form onSubmit={handleCreateMachine} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Farm *
               </label>
               <select
                 value={machineForm.farmId}
                 onChange={(e) => setMachineForm({ ...machineForm, farmId: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white font-medium"
+                className="select-field"
               >
                 {farms.map((f) => (
                   <option key={f.id} value={f.id}>
@@ -347,13 +342,13 @@ export default function MachineryPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Ownership (स्वामित्व)
               </label>
               <select
                 value={machineForm.ownership}
                 onChange={(e) => setMachineForm({ ...machineForm, ownership: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white font-medium"
+                className="select-field"
               >
                 <option value="OWNED">Owned (निजी मशीन)</option>
                 <option value="RENTED">Hired / Rental (किराए पर)</option>
@@ -363,7 +358,7 @@ export default function MachineryPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Equipment Name *
               </label>
               <input
@@ -372,12 +367,12 @@ export default function MachineryPage() {
                 placeholder="e.g. Mahindra 575 DI Tractor"
                 value={machineForm.name}
                 onChange={(e) => setMachineForm({ ...machineForm, name: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Model / Horsepower
               </label>
               <input
@@ -385,20 +380,20 @@ export default function MachineryPage() {
                 placeholder="e.g. 47 HP 2022 Model"
                 value={machineForm.model}
                 onChange={(e) => setMachineForm({ ...machineForm, model: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Fuel Type
               </label>
               <select
                 value={machineForm.fuelType}
                 onChange={(e) => setMachineForm({ ...machineForm, fuelType: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white font-medium"
+                className="select-field"
               >
                 <option value="DIESEL">Diesel (डीजल)</option>
                 <option value="ELECTRIC">Electricity / Solar (बिजली)</option>
@@ -408,7 +403,7 @@ export default function MachineryPage() {
 
             {machineForm.ownership === 'RENTED' && (
               <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                <label className="label-field">
                   Hourly Rental Rate (₹ / Hour)
                 </label>
                 <input
@@ -416,7 +411,7 @@ export default function MachineryPage() {
                   placeholder="e.g. 1800"
                   value={machineForm.hourlyRentalRate}
                   onChange={(e) => setMachineForm({ ...machineForm, hourlyRentalRate: e.target.value })}
-                  className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none font-bold"
+                  className="input-field font-bold"
                 />
               </div>
             )}
@@ -426,13 +421,13 @@ export default function MachineryPage() {
             <button
               type="button"
               onClick={() => setIsAddMachineModalOpen(false)}
-              className="px-4 py-2 border border-stone-300 rounded-xl text-sm font-semibold text-stone-700 hover:bg-stone-100"
+              className="btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow-sm"
+              className="btn-primary"
             >
               Save Equipment
             </button>
@@ -450,7 +445,7 @@ export default function MachineryPage() {
         <form onSubmit={handleLogUsage} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Operation Date *
               </label>
               <input
@@ -458,11 +453,11 @@ export default function MachineryPage() {
                 required
                 value={usageForm.date}
                 onChange={(e) => setUsageForm({ ...usageForm, date: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Operating Hours * (घंटे)
               </label>
               <input
@@ -471,19 +466,19 @@ export default function MachineryPage() {
                 required
                 value={usageForm.hoursUsed}
                 onChange={(e) => setUsageForm({ ...usageForm, hoursUsed: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none font-bold"
+                className="input-field font-bold"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Field (Khet) Operated In
             </label>
             <select
               value={usageForm.fieldId}
               onChange={(e) => setUsageForm({ ...usageForm, fieldId: e.target.value })}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white font-medium"
+              className="select-field"
             >
               <option value="">Select Field (Optional)</option>
               {fields.map((f) => (
@@ -497,7 +492,7 @@ export default function MachineryPage() {
           {selectedMachineToLog?.fuelType === 'DIESEL' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                <label className="label-field">
                   Fuel Consumed (Litres)
                 </label>
                 <input
@@ -505,18 +500,18 @@ export default function MachineryPage() {
                   step="0.5"
                   value={usageForm.fuelLitres}
                   onChange={(e) => setUsageForm({ ...usageForm, fuelLitres: e.target.value })}
-                  className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                  className="input-field"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                <label className="label-field">
                   Diesel Fuel Cost (₹)
                 </label>
                 <input
                   type="number"
                   value={usageForm.fuelCost}
                   onChange={(e) => setUsageForm({ ...usageForm, fuelCost: e.target.value })}
-                  className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                  className="input-field"
                 />
               </div>
             </div>
@@ -524,33 +519,33 @@ export default function MachineryPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Maintenance / Service Cost (₹)
               </label>
               <input
                 type="number"
                 value={usageForm.maintenanceCost}
                 onChange={(e) => setUsageForm({ ...usageForm, maintenanceCost: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
             {selectedMachineToLog?.ownership === 'RENTED' && (
               <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                <label className="label-field">
                   Rental Charges Paid (₹)
                 </label>
                 <input
                   type="number"
                   value={usageForm.rentalCost}
                   onChange={(e) => setUsageForm({ ...usageForm, rentalCost: e.target.value })}
-                  className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                  className="input-field"
                 />
               </div>
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Remarks
             </label>
             <input
@@ -558,7 +553,7 @@ export default function MachineryPage() {
               placeholder="e.g. Harrowing before wheat sowing"
               value={usageForm.notes}
               onChange={(e) => setUsageForm({ ...usageForm, notes: e.target.value })}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+              className="input-field"
             />
           </div>
 
@@ -566,19 +561,19 @@ export default function MachineryPage() {
             <button
               type="button"
               onClick={() => setIsLogUsageModalOpen(false)}
-              className="px-4 py-2 border border-stone-300 rounded-xl text-sm font-semibold text-stone-700 hover:bg-stone-100"
+              className="btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow-sm"
+              className="btn-primary"
             >
               Record Usage & Expense
             </button>
           </div>
         </form>
       </Modal>
-    </div>
+    </PageShell>
   );
 }

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useFarm } from '@/context/FarmContext';
 import { StatusBadge } from '@/components/common/Badge';
 import { Modal } from '@/components/common/Modal';
+import { PageHeader, PageShell, Section } from '@/components/layout/PageLayout';
 import {
   CalendarCheck,
   Plus,
@@ -137,52 +138,44 @@ export default function ActivitiesPage() {
   const availableCrops = crops.filter((c) => !form.fieldId || c.fieldId === form.fieldId);
 
   return (
-    <div className="space-y-6 pb-12">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm">
-        <div>
-          <h1 className="text-2xl font-bold text-stone-900 tracking-tight flex items-center gap-2">
-            <span>Farming Activities & Tasks</span>
-            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">
-              कृषि कार्य व दैनिक डायरी
-            </span>
-          </h1>
-          <p className="text-xs sm:text-sm text-stone-500 mt-1">
-            Schedule and track ploughing, sowing, spraying, weeding, irrigation, and harvesting.
-          </p>
-        </div>
+    <PageShell>
+      <PageHeader
+        title="Farming Activities & Tasks · कृषि कार्य व दैनिक डायरी"
+        subtitle="Schedule and track ploughing, sowing, spraying, weeding, irrigation, and harvesting."
+        actions={(
+          <>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="select-field w-auto"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="PENDING">Pending (बाकी कार्य)</option>
+              <option value="IN_PROGRESS">In Progress (जारी)</option>
+              <option value="COMPLETED">Completed (सम्पन्न)</option>
+            </select>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 bg-stone-100 border border-stone-200 rounded-xl text-xs font-semibold text-stone-800"
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="PENDING">Pending (बाकी कार्य)</option>
-            <option value="IN_PROGRESS">In Progress (जारी)</option>
-            <option value="COMPLETED">Completed (सम्पन्न)</option>
-          </select>
-
-          <button
-            onClick={() => {
-              setErrorMsg('');
-              setIsModalOpen(true);
-            }}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors shadow-sm shadow-blue-700/20"
-          >
-            <Plus className="w-4 h-4" /> Schedule Activity (नया कार्य)
-          </button>
-        </div>
-      </div>
+            <button
+              onClick={() => {
+                setErrorMsg('');
+                setIsModalOpen(true);
+              }}
+              className="btn-primary"
+            >
+              <Plus className="w-4 h-4" /> Schedule Activity (नया कार्य)
+            </button>
+          </>
+        )}
+      />
 
       {errorMsg && (
-        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-sm flex items-center gap-2">
+        <div className="alert-error">
           <AlertTriangle className="w-5 h-5 flex-shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
       {successMsg && (
-        <div className="p-3 bg-blue-50 border border-blue-200 text-blue-800 rounded-xl text-sm flex items-center justify-between">
+        <div className="alert-success justify-between">
           <span className="flex items-center gap-2">
             <CheckCircle className="w-4 h-4" /> {successMsg}
           </span>
@@ -193,13 +186,11 @@ export default function ActivitiesPage() {
       )}
 
       {/* Activities Timeline List */}
-      <div className="bg-white rounded-2xl border border-stone-200/90 shadow-sm overflow-hidden">
-        <div className="p-4 bg-stone-50/70 border-b border-stone-200 flex items-center justify-between text-xs font-bold text-stone-600">
-          <span>{activities.length} Recorded Activities</span>
-          <span>Click checkbox to mark done</span>
-        </div>
-
-        <div className="divide-y divide-stone-100">
+      <Section
+        title={`${activities.length} Recorded Activities`}
+        subtitle="Click checkbox to mark done"
+        bodyClassName="divide-y divide-stone-100"
+      >
           {activities.length > 0 ? (
             activities.map((act) => {
               const isDone = act.status === 'COMPLETED';
@@ -216,8 +207,8 @@ export default function ActivitiesPage() {
                       onClick={() => handleToggleStatus(act)}
                       className={`w-6 h-6 rounded-lg border flex items-center justify-center transition-colors flex-shrink-0 mt-0.5 sm:mt-0 ${
                         isDone
-                          ? 'bg-blue-600 border-blue-600 text-white'
-                          : 'border-stone-300 hover:border-blue-500 text-transparent'
+                          ? 'bg-brand-600 border-brand-600 text-white'
+                          : 'border-stone-300 hover:border-brand-500 text-transparent'
                       }`}
                     >
                       ✓
@@ -254,8 +245,8 @@ export default function ActivitiesPage() {
                         {act.crop && (
                           <>
                             <span>•</span>
-                            <span className="flex items-center gap-1 text-blue-800 font-semibold">
-                              <Sprout className="w-3.5 h-3.5 text-blue-600" />
+                            <span className="flex items-center gap-1 text-brand-800 font-semibold">
+                              <Sprout className="w-3.5 h-3.5 text-brand-600" />
                               {act.crop.name}
                             </span>
                           </>
@@ -295,8 +286,7 @@ export default function ActivitiesPage() {
               No activities found for this filter.
             </div>
           )}
-        </div>
-      </div>
+      </Section>
 
       {/* Modal: Add Activity */}
       <Modal
@@ -307,7 +297,7 @@ export default function ActivitiesPage() {
       >
         <form onSubmit={handleCreate} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Activity Title * (कार्य विवरण)
             </label>
             <input
@@ -316,19 +306,19 @@ export default function ActivitiesPage() {
               placeholder="e.g. Second Urea Top Dressing or Herbicide Spray"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+              className="input-field"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Activity Category *
               </label>
               <select
                 value={form.activityType}
                 onChange={(e) => setForm({ ...form, activityType: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white font-medium"
+                className="select-field"
               >
                 <option value="FERTILIZING">Fertilizing / खाद डालना</option>
                 <option value="PESTICIDE">Pesticide / Spray (कीटनाशक छिड़काव)</option>
@@ -343,7 +333,7 @@ export default function ActivitiesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Scheduled Date *
               </label>
               <input
@@ -351,20 +341,20 @@ export default function ActivitiesPage() {
                 required
                 value={form.date}
                 onChange={(e) => setForm({ ...form, date: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Farm *
               </label>
               <select
                 value={form.farmId}
                 onChange={(e) => setForm({ ...form, farmId: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white font-medium"
+                className="select-field"
               >
                 {farms.map((f) => (
                   <option key={f.id} value={f.id}>
@@ -375,13 +365,13 @@ export default function ActivitiesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Field (Khet)
               </label>
               <select
                 value={form.fieldId}
                 onChange={(e) => setForm({ ...form, fieldId: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white font-medium"
+                className="select-field"
               >
                 <option value="">Select Field (Optional)</option>
                 {availableFields.map((f) => (
@@ -393,13 +383,13 @@ export default function ActivitiesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Linked Crop
               </label>
               <select
                 value={form.cropId}
                 onChange={(e) => setForm({ ...form, cropId: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white font-medium"
+                className="select-field"
               >
                 <option value="">Select Crop (Optional)</option>
                 {availableCrops.map((c) => (
@@ -413,7 +403,7 @@ export default function ActivitiesPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Cost Incurred (₹)
               </label>
               <input
@@ -421,12 +411,12 @@ export default function ActivitiesPage() {
                 placeholder="e.g. 1500"
                 value={form.cost}
                 onChange={(e) => setForm({ ...form, cost: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Machinery Used
               </label>
               <input
@@ -434,13 +424,13 @@ export default function ActivitiesPage() {
                 placeholder="e.g. Mahindra 575 DI + Rotavator"
                 value={form.machineryUsed}
                 onChange={(e) => setForm({ ...form, machineryUsed: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Field Observations / Instructions
             </label>
             <textarea
@@ -448,7 +438,7 @@ export default function ActivitiesPage() {
               placeholder="Dosage rate, nozzle type, weather remarks..."
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+              className="input-field"
             />
           </div>
 
@@ -456,19 +446,19 @@ export default function ActivitiesPage() {
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 border border-stone-300 rounded-xl text-sm font-semibold text-stone-700 hover:bg-stone-100"
+              className="btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow-sm"
+              className="btn-primary"
             >
               Save Activity
             </button>
           </div>
         </form>
       </Modal>
-    </div>
+    </PageShell>
   );
 }

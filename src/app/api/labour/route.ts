@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     const enrichedLabourers = labourers.map((worker) => {
       const totalEarned = worker.logs.reduce((s, l) => s + l.totalEarned, 0);
       const totalPaid = worker.payments.reduce((s, p) => s + p.amount, 0);
-      const balancePending = Math.max(0, totalEarned - totalPaid);
+      const balancePending = totalEarned - totalPaid;
       const totalDaysWorked = worker.logs.reduce((sum, log) => sum + (log.attendanceStatus === 'PRESENT' ? 1 : log.attendanceStatus === 'HALF_DAY' ? 0.5 : 0), 0);
 
       return {
@@ -261,6 +261,36 @@ export async function POST(request: NextRequest) {
       });
 
       return NextResponse.json(payment, { status: 201 });
+    }
+
+    // Action 4: Update an existing wage payment
+    if (action === 'UPDATE_PAYMENT') {
+      const { paymentId, date, amount, paymentMode, notes } = body;
+
+      if (!paymentId || !amount || !date) {
+        return NextResponse.json({ error: 'Payment record, amount, and date are required' }, { status: 400 });
+      }
+
+      const payment = await prisma.labourPayment.update({
+        where: { id: paymentId },
+        data: {
+          date: new Date(date),
+          amount: parseFloat(amount),
+          paymentMode: paymentMode || 'CASH',
+          notes: notes || '',
+        },
+      });
+
+      return NextResponse.json(payment);
+    }
+
+    // Action 5: Delete a wage payment
+    if (action === 'DELETE_PAYMENT') {
+      const { paymentId } = body;
+      if (!paymentId) return NextResponse.json({ error: 'Payment record is required' }, { status: 400 });
+
+      await prisma.labourPayment.delete({ where: { id: paymentId } });
+      return NextResponse.json({ success: true });
     }
 
     return NextResponse.json({ error: 'Invalid action specified' }, { status: 400 });

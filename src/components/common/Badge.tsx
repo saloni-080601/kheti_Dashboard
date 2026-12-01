@@ -12,11 +12,11 @@ export function StatusBadge({ status, size = 'sm' }: BadgeProps) {
   let colorClasses = 'bg-stone-100 text-stone-700 border-stone-200';
 
   if (['ACTIVE', 'PAID', 'COMPLETED', 'GROWING', 'AVAILABLE'].includes(normalized)) {
-    colorClasses = 'bg-blue-50 text-blue-700 border-blue-200 font-medium';
-  } else if (['PENDING', 'PLANNING', 'IN_USE'].includes(normalized)) {
+    colorClasses = 'bg-brand-50 text-brand-700 border-brand-200 font-medium';
+  } else if (['PENDING', 'PLANNING', 'IN_USE', 'PARTIAL'].includes(normalized)) {
     colorClasses = 'bg-amber-50 text-amber-700 border-amber-200 font-medium';
-  } else if (['PARTIAL', 'IN_PROGRESS', 'HARVESTING'].includes(normalized)) {
-    colorClasses = 'bg-blue-50 text-blue-700 border-blue-200 font-medium';
+  } else if (['IN_PROGRESS', 'HARVESTING'].includes(normalized)) {
+    colorClasses = 'bg-sky-50 text-sky-700 border-sky-200 font-medium';
   } else if (['HARVESTED'].includes(normalized)) {
     colorClasses = 'bg-purple-50 text-purple-700 border-purple-200 font-medium';
   } else if (['INACTIVE', 'CANCELLED', 'FAILED', 'FALLOW'].includes(normalized)) {
@@ -50,7 +50,7 @@ export function StatusBadge({ status, size = 'sm' }: BadgeProps) {
     <span
       className={`inline-flex items-center rounded-full border ${sizeClasses} ${colorClasses}`}
     >
-      <span className="w-1.5 h-1.5 rounded-full mr-1.5 bg-current opacity-70" />
+      <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-current opacity-70" />
       {labelMap[normalized] || status}
     </span>
   );

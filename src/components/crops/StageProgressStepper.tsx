@@ -33,12 +33,12 @@ export function StageProgressStepper({ crop, onOpenStageModal }: StageProgressSt
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-stone-200/90 p-5 shadow-sm space-y-4">
+    <div className="card p-5 space-y-4">
       {/* Title & Current Stage Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-100 pb-3">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full">
+            <span className="text-xs font-bold uppercase tracking-wider text-brand-700 bg-brand-50 px-2.5 py-0.5 rounded-full">
               Horticulture 9-Stage Lifecycle
             </span>
             <span className="text-xs font-semibold text-stone-500">
@@ -48,7 +48,7 @@ export function StageProgressStepper({ crop, onOpenStageModal }: StageProgressSt
           <h3 className="text-base font-bold text-stone-900 mt-1 flex items-center gap-1.5">
             <span>{crop.name}</span>
             <span className="text-stone-400 font-normal">|</span>
-            <span className="text-blue-600 font-semibold">{crop.currentStageName}</span>
+            <span className="text-brand-600 font-semibold">{crop.currentStageName}</span>
           </h3>
         </div>
 
@@ -60,7 +60,7 @@ export function StageProgressStepper({ crop, onOpenStageModal }: StageProgressSt
             </span>
           </div>
           {crop.actualFirstHarvest && (
-            <div className="text-emerald-700 font-semibold border-l border-stone-200 pl-3">
+            <div className="text-brand-700 font-semibold border-l border-stone-200 pl-3">
               Actual Picked: {format(new Date(crop.actualFirstHarvest), 'dd MMM')}
             </div>
           )}
@@ -89,9 +89,9 @@ export function StageProgressStepper({ crop, onOpenStageModal }: StageProgressSt
               onClick={() => onOpenStageModal({ ...def, ...stageRecord, cropId: crop.id })}
               className={`relative p-3 rounded-xl border text-left cursor-pointer transition-all hover:shadow-md flex flex-col justify-between ${
                 isCompleted
-                  ? 'bg-emerald-50/60 border-emerald-200 hover:border-emerald-300'
+                  ? 'bg-brand-50/60 border-brand-200 hover:border-brand-300'
                   : isCurrent
-                  ? 'bg-blue-50/90 border-blue-400 ring-2 ring-blue-500/20'
+                  ? 'bg-brand-50/90 border-brand-400 ring-2 ring-brand-500/20'
                   : 'bg-stone-50/60 border-stone-200/70 hover:border-stone-300 opacity-80'
               }`}
             >
@@ -100,9 +100,9 @@ export function StageProgressStepper({ crop, onOpenStageModal }: StageProgressSt
                 <span
                   className={`text-[10px] font-black px-1.5 py-0.5 rounded-md ${
                     isCompleted
-                      ? 'bg-emerald-200/70 text-emerald-800'
+                      ? 'bg-brand-200/70 text-brand-800'
                       : isCurrent
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-brand-600 text-white'
                       : 'bg-stone-200 text-stone-600'
                   }`}
                 >
@@ -110,11 +110,11 @@ export function StageProgressStepper({ crop, onOpenStageModal }: StageProgressSt
                 </span>
 
                 {isCompleted ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <CheckCircle2 className="w-4 h-4 text-brand-600" />
                 ) : isCurrent ? (
                   <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-600"></span>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-brand-600"></span>
                   </span>
                 ) : (
                   <Circle className="w-3.5 h-3.5 text-stone-300" />
@@ -139,7 +139,7 @@ export function StageProgressStepper({ crop, onOpenStageModal }: StageProgressSt
                     {dateToShow ? format(new Date(dateToShow), 'dd MMM') : `Day ${def.defaultOffsetDays}`}
                   </span>
                   {stageRecord?.actualDate && (
-                    <span className="text-[9px] text-emerald-700 font-bold">Done</span>
+                    <span className="text-[9px] text-brand-700 font-bold">Done</span>
                   )}
                 </div>
 

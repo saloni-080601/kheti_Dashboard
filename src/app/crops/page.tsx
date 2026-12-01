@@ -3,7 +3,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useFarm } from '@/context/FarmContext';
 import { Modal } from '@/components/common/Modal';
-import { Minus, Pencil, Plus, Sprout, Trash2 } from 'lucide-react';
+import { PageHeader, PageShell, Section } from '@/components/layout/PageLayout';
+import { CalendarDays, ClipboardList, FlaskConical, Minus, Pencil, Plus, Sprout, Trash2 } from 'lucide-react';
 
 type ProductionEntry = {
   id: string;
@@ -99,6 +100,11 @@ export default function CropsPage() {
   const { selectedFarmId, farms } = useFarm();
   const [crops, setCrops] = useState<Crop[]>([]);
   const [summaryDate, setSummaryDate] = useState(indiaDateKey());
+  const [dailyEditTarget, setDailyEditTarget] = useState<any>(null);
+  const [dailyEditForm, setDailyEditForm] = useState<any>(null);
+  const [dailyEditError, setDailyEditError] = useState('');
+  const [savingDailyEdit, setSavingDailyEdit] = useState(false);
+  const [activeTab, setActiveTab] = useState<'entry' | 'history'>('entry');
   const [fields, setFields] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
@@ -297,6 +303,11 @@ export default function CropsPage() {
     }
   };
 
+  const deleteSummaryCrop = (cropId: string) => {
+    const crop = visibleCrops.find((item) => item.id === cropId);
+    if (crop) deleteCrop(crop);
+  };
+
   const recordMultipleProduction = async (
     e: React.FormEvent,
     entryDate: string,
@@ -377,11 +388,15 @@ export default function CropsPage() {
   const allCropsSelected = true;
   const activeCrop = visibleCrops[0] || null;
   const dailySummary = useMemo(() => {
-    const result = { production: 0, grossIncome: 0, hamaliCost: 0, transportCost: 0, commissionCost: 0, cropRows: [] as { cropName: string; quantity: number; gross: number; hamali: number; transport: number; commission: number; net: number }[] };
+    const result = { production: 0, grossIncome: 0, hamaliCost: 0, transportCost: 0, commissionCost: 0, cropRows: [] as { cropId: string; cropName: string; quantity: number; gross: number; hamali: number; transport: number; commission: number; net: number; records: any[] }[] };
     for (const crop of visibleCrops) {
       const legacy = (crop.productionEntries || []).filter((entry) => !entry.batchId && indiaDateKey(entry.entryDate) === summaryDate);
       const batches = (crop.productionBatches || []).filter((batch) => indiaDateKey(batch.entryDate) === summaryDate);
       const entries = [...legacy, ...batches.flatMap((batch) => batch.entries)];
+      const records = [
+        ...legacy.map((entry) => ({ id: entry.id, kind: 'entry' as const, lines: [{ productionKg: entry.productionKg, ratePerKg: entry.ratePerKg }], transportCost: entry.transportCost })),
+        ...batches.map((batch) => ({ id: batch.id, kind: 'batch' as const, lines: batch.entries.map((entry) => ({ productionKg: entry.productionKg, ratePerKg: entry.ratePerKg })), transportCost: batch.transportCost })),
+      ];
       const quantity = entries.reduce((sum, entry) => sum + entry.productionKg, 0);
       const gross = entries.reduce((sum, entry) => sum + entry.productionKg * entry.ratePerKg, 0);
       const hamali = legacy.reduce((sum, entry) => sum + entry.hamaliCost, 0) + batches.reduce((sum, batch) => sum + batch.hamaliCost, 0);
@@ -389,7 +404,7 @@ export default function CropsPage() {
       const commission = legacy.reduce((sum, entry) => sum + entry.commissionCost, 0) + batches.reduce((sum, batch) => sum + batch.commissionCost, 0);
       if (quantity || gross || hamali || transport || commission) {
         const cropLabel = `${displayCropName(crop.name)}${crop.field?.name ? ` · ${crop.field.name}` : ''}`;
-        result.cropRows.push({ cropName: cropLabel, quantity, gross, hamali, transport, commission, net: gross - hamali - transport - commission });
+        result.cropRows.push({ cropId: crop.id, cropName: cropLabel, quantity, gross, hamali, transport, commission, net: gross - hamali - transport - commission, records });
       }
       result.production += quantity;
       result.grossIncome += gross;
@@ -400,41 +415,139 @@ export default function CropsPage() {
     return result;
   }, [visibleCrops, summaryDate]);
   const dailyNet = dailySummary.grossIncome - dailySummary.hamaliCost - dailySummary.transportCost - dailySummary.commissionCost;
+  const allSalesHistory = useMemo(() => {
+    const rows: Array<{
+      id: string; kind: 'batch' | 'entry'; cropId: string; cropName: string; unit: string;
+      entryDate: string; quantity: number; gross: number; averageRate: number;
+      hamali: number; transport: number; commission: number; net: number;
+      records: Array<{ id: string; kind: 'batch' | 'entry'; lines: Array<{ productionKg: number; ratePerKg: number }>; transportCost: number }>;
+    }> = [];
+    for (const crop of visibleCrops) {
+      const unit = /tomato|टमाटर/i.test(crop.name) ? 'crates' : 'kg';
+      const label = `${displayCropName(crop.name)}${crop.field?.name ? ` · ${crop.field.name}` : ''}`;
+      for (const batch of crop.productionBatches || []) {
+        const lines = batch.entries.map((entry) => ({ productionKg: entry.productionKg, ratePerKg: entry.ratePerKg }));
+        const quantity = lines.reduce((sum, line) => sum + line.productionKg, 0);
+        const gross = lines.reduce((sum, line) => sum + line.productionKg * line.ratePerKg, 0);
+        rows.push({
+          id: batch.id, kind: 'batch', cropId: crop.id, cropName: label, unit, entryDate: batch.entryDate,
+          quantity, gross, averageRate: quantity ? gross / quantity : 0,
+          hamali: batch.hamaliCost, transport: batch.transportCost, commission: batch.commissionCost,
+          net: gross - (batch.hamaliCost + batch.transportCost + batch.commissionCost),
+          records: [{ id: batch.id, kind: 'batch', lines, transportCost: batch.transportCost }],
+        });
+      }
+      for (const entry of (crop.productionEntries || []).filter((item) => !item.batchId)) {
+        const gross = entry.productionKg * entry.ratePerKg;
+        rows.push({
+          id: entry.id, kind: 'entry', cropId: crop.id, cropName: label, unit, entryDate: entry.entryDate,
+          quantity: entry.productionKg, gross, averageRate: entry.productionKg ? gross / entry.productionKg : 0,
+          hamali: entry.hamaliCost, transport: entry.transportCost, commission: entry.commissionCost,
+          net: gross - (entry.hamaliCost + entry.transportCost + entry.commissionCost),
+          records: [{ id: entry.id, kind: 'entry', lines: [{ productionKg: entry.productionKg, ratePerKg: entry.ratePerKg }], transportCost: entry.transportCost }],
+        });
+      }
+    }
+    return rows.sort((a, b) => new Date(b.entryDate).getTime() - new Date(a.entryDate).getTime());
+  }, [visibleCrops]);
   const shiftSummaryDate = (days: number) => {
     const next = new Date(`${summaryDate}T00:00:00Z`);
     next.setUTCDate(next.getUTCDate() + days);
     setSummaryDate(next.toISOString().slice(0, 10));
+  };
+  const openDailyEdit = (row: (typeof dailySummary.cropRows)[number] | (typeof allSalesHistory)[number], dateOverride?: string) => {
+    const crop = visibleCrops.find((item) => item.id === row.cropId);
+    setDailyEditTarget(row);
+    setDailyEditError('');
+    setDailyEditForm({
+      entryDate: dateOverride ?? summaryDate,
+      cropName: crop?.name ?? '',
+      records: row.records.map((record) => ({
+        ...record,
+        lines: record.lines.map((line: any) => ({ productionKg: String(line.productionKg), ratePerKg: String(line.ratePerKg) })),
+        transportCost: String(record.transportCost || 0),
+      })),
+    });
+  };
+  const saveDailyEdit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!dailyEditForm?.records?.length) return;
+    setSavingDailyEdit(true);
+    setDailyEditError('');
+    try {
+      const targetCrop = visibleCrops.find((crop) => crop.id === dailyEditTarget.cropId);
+      const nextCropName = (dailyEditForm.cropName || '').trim();
+      if (targetCrop && nextCropName && nextCropName !== targetCrop.name) {
+        const renameResponse = await fetch('/api/crops', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: targetCrop.id, name: nextCropName }),
+        });
+        const renameData = await renameResponse.json();
+        if (!renameResponse.ok) throw new Error(renameData.error || 'Unable to rename the crop.');
+      }
+      const response = await fetch('/api/crops/production', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ updates: dailyEditForm.records.map((record: any) => ({
+          ...(record.kind === 'entry' ? { entryId: record.id } : { id: record.id }),
+          entryDate: dailyEditForm.entryDate,
+          lines: record.lines,
+          transportCost: record.transportCost,
+        })) }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Unable to update this crop sale.');
+      setDailyEditTarget(null);
+      setDailyEditForm(null);
+      await loadCrops(false);
+    } catch (error) {
+      setDailyEditError(error instanceof Error ? error.message : 'Unable to update this crop sale.');
+    } finally {
+      setSavingDailyEdit(false);
+    }
   };
   const formatDate = (date: string) => new Intl.DateTimeFormat('en-IN', {
     day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata',
   }).format(new Date(`${indiaDateKey(date)}T12:00:00+05:30`));
 
   return (
-    <main className="mx-auto max-w-6xl space-y-5 pb-12">
-      <header className="flex items-center justify-between rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-stone-900"><Sprout className="h-6 w-6 text-blue-600" /> Crop Production</h1>
-        <p className="mt-1 text-sm text-stone-500">Enter multiple quantity and rate lines for the same day.</p>
-        </div>
-        <button onClick={() => setIsCropManagerOpen(true)} className="flex items-center gap-1 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
-          <Sprout className="h-4 w-4" /> Crop
+    <PageShell>
+      <PageHeader
+        title="Crop Production"
+        subtitle="Record date-wise crop sales, manage crops, and track production income."
+        icon={<Sprout className="h-6 w-6 text-brand-600" />}
+        actions={(
+          <button onClick={() => setIsCropManagerOpen(true)} className="btn-primary">
+            <Sprout className="h-4 w-4" /> Manage Crops
+          </button>
+        )}
+      />
+
+      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-stone-200/80 bg-white p-1.5 shadow-card">
+        <button type="button" aria-selected={activeTab === 'entry'} onClick={() => setActiveTab('entry')} className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${activeTab === 'entry' ? 'bg-brand-sheen text-white shadow-sm' : 'text-stone-600 hover:bg-stone-100'}`}>
+          <Plus className="h-4 w-4" /> बिक्री दर्ज करें
         </button>
-      </header>
+        <button type="button" aria-selected={activeTab === 'history'} onClick={() => setActiveTab('history')} className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${activeTab === 'history' ? 'bg-brand-sheen text-white shadow-sm' : 'text-stone-600 hover:bg-stone-100'}`}>
+          <ClipboardList className="h-4 w-4" /> बिक्री इतिहास
+        </button>
+      </div>
 
-      {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</div>}
+      {error && <div className="alert-error">{error}</div>}
 
-      <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-bold text-emerald-900">सभी फसलों की तारीखवार बिक्री</h2>
-            <p className="mt-0.5 text-xs text-emerald-800">{formatDate(summaryDate)} · {dailySummary.production.toLocaleString('en-IN')} कुल यूनिट</p>
-          </div>
+      {activeTab === 'entry' && <Section
+        tone="emerald"
+        title="सभी फसलों की तारीखवार बिक्री"
+        subtitle={`${formatDate(summaryDate)} · ${dailySummary.production.toLocaleString('en-IN')} कुल यूनिट`}
+        bodyClassName="p-4"
+        actions={(
           <div className="flex items-center gap-2">
-            <button type="button" aria-label="पिछला दिन" onClick={() => shiftSummaryDate(-1)} className="rounded-lg border border-emerald-300 bg-white px-3 py-2 text-sm font-semibold text-emerald-900">‹</button>
-            <input aria-label="बिक्री की तारीख" type="date" value={summaryDate} onChange={(e) => setSummaryDate(e.target.value)} className="rounded-lg border border-emerald-300 bg-white px-3 py-2 text-sm" />
-            <button type="button" aria-label="अगला दिन" onClick={() => shiftSummaryDate(1)} className="rounded-lg border border-emerald-300 bg-white px-3 py-2 text-sm font-semibold text-emerald-900">›</button>
+            <button type="button" aria-label="पिछला दिन" onClick={() => shiftSummaryDate(-1)} className="rounded-lg border border-brand-300 bg-white px-3 py-2 text-sm font-semibold text-brand-900">‹</button>
+            <input aria-label="बिक्री की तारीख" type="date" value={summaryDate} onChange={(e) => setSummaryDate(e.target.value)} className="rounded-lg border border-brand-300 bg-white px-3 py-2 text-sm" />
+            <button type="button" aria-label="अगला दिन" onClick={() => shiftSummaryDate(1)} className="rounded-lg border border-brand-300 bg-white px-3 py-2 text-sm font-semibold text-brand-900">›</button>
           </div>
-        </div>
+        )}
+      >
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <SummaryMetric title="Gross Amount" value={money(dailySummary.grossIncome)} />
           <SummaryMetric title="Hamali" value={money(dailySummary.hamaliCost)} />
@@ -443,22 +556,74 @@ export default function CropsPage() {
           <SummaryMetric title="Net Amount" value={money(dailyNet)} emphasize />
         </div>
         {dailySummary.cropRows.length > 0 ? (
-          <div className="mt-4 overflow-x-auto rounded-xl border border-emerald-200 bg-white">
-            <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="border-b border-stone-200 bg-stone-50 text-xs text-stone-600">
-                <tr><th className="px-3 py-2">फसल</th><th className="px-3 py-2 text-right">मात्रा</th><th className="px-3 py-2 text-right">ग्रॉस</th><th className="px-3 py-2 text-right">हमाली</th><th className="px-3 py-2 text-right">भाड़ा</th><th className="px-3 py-2 text-right">कमीशन</th><th className="px-3 py-2 text-right">नेट</th></tr>
+          <div className="mt-4 overflow-x-auto rounded-xl border border-brand-200 bg-white">
+            <table className="w-full min-w-[840px] text-left text-sm">
+              <thead className="table-head border-b border-stone-200">
+                <tr><th className="table-th">फसल</th><th className="table-th text-right">मात्रा</th><th className="table-th text-right">ग्रॉस</th><th className="table-th text-right">हमाली</th><th className="table-th text-right">भाड़ा</th><th className="table-th text-right">कमीशन</th><th className="table-th text-right">नेट</th><th className="table-th text-right">Action</th></tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
-                {dailySummary.cropRows.map((row, index) => <tr key={`${row.cropName}-${index}`}>
-                  <td className="px-3 py-2 font-semibold text-stone-800">{row.cropName}</td><td className="px-3 py-2 text-right">{row.quantity.toLocaleString('en-IN')}</td><td className="px-3 py-2 text-right">{money(row.gross)}</td><td className="px-3 py-2 text-right">{money(row.hamali)}</td><td className="px-3 py-2 text-right">{money(row.transport)}</td><td className="px-3 py-2 text-right">{money(row.commission)}</td><td className="px-3 py-2 text-right font-bold">{money(row.net)}</td>
+                {dailySummary.cropRows.map((row, index) => <tr key={`${row.cropName}-${index}`} className="table-row">
+                  <td className="table-td font-semibold text-stone-800">{row.cropName}</td><td className="table-td text-right">{row.quantity.toLocaleString('en-IN')}</td><td className="table-td text-right">{money(row.gross)}</td><td className="table-td text-right">{money(row.hamali)}</td><td className="table-td text-right">{money(row.transport)}</td><td className="table-td text-right">{money(row.commission)}</td><td className="table-td text-right font-bold">{money(row.net)}</td><td className="table-td text-right"><div className="flex justify-end gap-2"><button type="button" onClick={() => openDailyEdit(row)} className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800"><Pencil className="h-3.5 w-3.5" /> Edit</button><button type="button" onClick={() => deleteSummaryCrop(row.cropId)} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /> Delete</button></div></td>
                 </tr>)}
               </tbody>
             </table>
           </div>
-        ) : <p className="mt-4 rounded-xl border border-dashed border-emerald-300 bg-white/70 p-3 text-center text-sm text-emerald-900">इस तारीख पर किसी फसल की बिक्री दर्ज नहीं है। दूसरी तारीख चुनें या बिक्री दर्ज करें।</p>}
-      </section>
+        ) : <p className="mt-4 rounded-xl border border-dashed border-brand-300 bg-white/70 p-3 text-center text-sm text-brand-900">इस तारीख पर किसी फसल की बिक्री दर्ज नहीं है। दूसरी तारीख चुनें या बिक्री दर्ज करें।</p>}
+      </Section>}
 
-      {loading ? <p className="py-10 text-center text-stone-500">Loading…</p> : visibleCrops.length === 0 ? (
+      <Modal isOpen={!!dailyEditTarget} onClose={() => { if (!savingDailyEdit) { setDailyEditTarget(null); setDailyEditForm(null); } }} title="Edit date-wise crop sale" subtitle={dailyEditTarget?.cropName} maxWidth="2xl">
+        {dailyEditForm && dailyEditTarget && <form onSubmit={saveDailyEdit} className="space-y-4">
+          {dailyEditError && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{dailyEditError}</p>}
+          <label className="label-field">Crop Name<input required value={dailyEditForm.cropName || ''} onChange={(event) => setDailyEditForm({ ...dailyEditForm, cropName: event.target.value })} className="input-field mt-1" /></label>
+          <label className="label-field">Sale Date<input required type="date" value={dailyEditForm.entryDate} onChange={(event) => setDailyEditForm({ ...dailyEditForm, entryDate: event.target.value })} className="input-field mt-1" /></label>
+          <div className="max-h-[48vh] space-y-3 overflow-y-auto pr-1">
+            {dailyEditForm.records.map((record: any, recordIndex: number) => <section key={record.id} className="space-y-3 rounded-xl border border-stone-200 bg-stone-50/70 p-3">
+              <h3 className="text-sm font-bold text-stone-800">Sale record {recordIndex + 1}{dailyEditForm.records.length > 1 ? ` · ${record.kind === 'batch' ? 'Multiple lines' : 'Single line'}` : ''}</h3>
+              {record.lines.map((line: any, lineIndex: number) => <div key={lineIndex} className="grid gap-3 sm:grid-cols-2">
+                <label className="label-field">Quantity ({/tomato|टमाटर/i.test(dailyEditTarget.cropName) ? 'crates' : 'kg'})<input required type="number" min={/tomato|टमाटर/i.test(dailyEditTarget.cropName) ? 1 : 0.01} step={/tomato|टमाटर/i.test(dailyEditTarget.cropName) ? 1 : 0.01} value={line.productionKg} onChange={(event) => setDailyEditForm({ ...dailyEditForm, records: dailyEditForm.records.map((item: any, itemIndex: number) => itemIndex === recordIndex ? { ...item, lines: item.lines.map((saleLine: any, saleLineIndex: number) => saleLineIndex === lineIndex ? { ...saleLine, productionKg: event.target.value } : saleLine) } : item) })} className="input-field mt-1" /></label>
+                <label className="label-field">Rate (₹ / unit)<input required type="number" min="0" step="0.01" value={line.ratePerKg} onChange={(event) => setDailyEditForm({ ...dailyEditForm, records: dailyEditForm.records.map((item: any, itemIndex: number) => itemIndex === recordIndex ? { ...item, lines: item.lines.map((saleLine: any, saleLineIndex: number) => saleLineIndex === lineIndex ? { ...saleLine, ratePerKg: event.target.value } : saleLine) } : item) })} className="input-field mt-1" /></label>
+              </div>)}
+              <label className="label-field">Transport (₹)<input type="number" min="0" step="0.01" value={record.transportCost} onChange={(event) => setDailyEditForm({ ...dailyEditForm, records: dailyEditForm.records.map((item: any, itemIndex: number) => itemIndex === recordIndex ? { ...item, transportCost: event.target.value } : item) })} className="input-field mt-1 sm:max-w-sm" /></label>
+            </section>)}
+          </div>
+          <div className="flex justify-end gap-2 border-t border-stone-100 pt-4"><button type="button" disabled={savingDailyEdit} onClick={() => { setDailyEditTarget(null); setDailyEditForm(null); }} className="btn-secondary">Cancel</button><button type="submit" disabled={savingDailyEdit} className="btn-primary">{savingDailyEdit ? 'Saving…' : 'Save Changes'}</button></div>
+        </form>}
+      </Modal>
+
+      {activeTab === 'history' ? (
+        <Section
+          tone="emerald"
+          title="सभी फसलों की बिक्री इतिहास"
+          subtitle={`${allSalesHistory.length} entries · सभी तारीखें`}
+          bodyClassName="p-4"
+        >
+          {allSalesHistory.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-brand-300 bg-white/70 p-4 text-center text-sm text-brand-900">अभी कोई बिक्री दर्ज नहीं है। “बिक्री दर्ज करें” टैब से पहली बिक्री जोड़ें।</p>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-brand-200 bg-white">
+              <table className="w-full min-w-[1000px] text-left text-sm">
+                <thead className="table-head border-b border-stone-200">
+                  <tr><th className="table-th">तारीख</th><th className="table-th">फसल</th><th className="table-th text-right">मात्रा</th><th className="table-th text-right">औसत रेट</th><th className="table-th text-right">ग्रॉस</th><th className="table-th text-right">हमाली</th><th className="table-th text-right">भाड़ा</th><th className="table-th text-right">कमीशन</th><th className="table-th text-right">नेट</th><th className="table-th text-right">Action</th></tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {allSalesHistory.map((row) => <tr key={row.id} className="table-row">
+                    <td className="table-td text-stone-700">{formatDate(row.entryDate)}</td>
+                    <td className="table-td font-semibold text-stone-800">{row.cropName}</td>
+                    <td className="table-td text-right">{row.quantity.toLocaleString('en-IN')} {row.unit}</td>
+                    <td className="table-td text-right">{money(row.averageRate)}</td>
+                    <td className="table-td text-right">{money(row.gross)}</td>
+                    <td className="table-td text-right">{money(row.hamali)}</td>
+                    <td className="table-td text-right">{money(row.transport)}</td>
+                    <td className="table-td text-right">{money(row.commission)}</td>
+                    <td className="table-td text-right font-bold">{money(row.net)}</td>
+                    <td className="table-td text-right"><div className="flex justify-end gap-2"><button type="button" onClick={() => openDailyEdit(row, indiaDateKey(row.entryDate))} className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800"><Pencil className="h-3.5 w-3.5" /> Edit</button><button type="button" onClick={() => deleteProduction(row.id, row.kind)} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /> Delete</button></div></td>
+                  </tr>)}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Section>
+      ) : loading ? <p className="py-10 text-center text-stone-500">Loading…</p> : visibleCrops.length === 0 ? (
         <section className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center">
           <p className="font-semibold text-stone-800">No crops have been added yet</p>
           <p className="mt-1 text-sm text-stone-500">Select “Crop” to add your first crop.</p>
@@ -496,38 +661,38 @@ export default function CropsPage() {
               </div>
             </div>)}
           </div> : <p className="rounded-xl border border-dashed border-stone-300 p-4 text-center text-sm text-stone-500">No crops added yet.</p>}
-          <button type="button" onClick={() => { setIsCropManagerOpen(false); setEditingCropId(''); setNewCrop((v) => ({ ...v, name: '', area: '', targetYield: '', sowingDate: indiaDateKey() })); setIsAddOpen(true); }} className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"><Plus className="h-4 w-4" /> Add Crop</button>
+          <button type="button" onClick={() => { setIsCropManagerOpen(false); setEditingCropId(''); setNewCrop((v) => ({ ...v, name: '', area: '', targetYield: '', sowingDate: indiaDateKey() })); setIsAddOpen(true); }} className="btn-primary w-full"><Plus className="h-4 w-4" /> Add Crop</button>
         </div>
       </Modal>
 
       <Modal isOpen={isAddOpen} onClose={() => { setIsAddOpen(false); setEditingCropId(''); }} title={editingCropId ? 'Edit Crop' : 'Add Crop'} subtitle={editingCropId ? 'Update crop name, field, area, or planting date' : 'Select a crop and field'}>
         <form onSubmit={addCrop} className="space-y-4">
-          {farms.length > 1 && <label className="block text-sm font-medium text-stone-700">Farm
-            <select required value={newCrop.farmId} onChange={(e) => setNewCrop((v) => ({ ...v, farmId: e.target.value, fieldId: '' }))} className="mt-1 w-full rounded-xl border border-stone-300 bg-white p-2.5">
+          {farms.length > 1 && <label className="label-field">Farm
+            <select required value={newCrop.farmId} onChange={(e) => setNewCrop((v) => ({ ...v, farmId: e.target.value, fieldId: '' }))} className="select-field mt-1">
               {farms.map((farm) => <option key={farm.id} value={farm.id}>{farm.name}</option>)}
             </select>
           </label>}
-          <label className="block text-sm font-medium text-stone-700">Crop Name
-            <input required value={newCrop.name} onChange={(e) => setNewCrop((v) => ({ ...v, name: e.target.value }))} placeholder="e.g. Cucumber, Tomato, Chilli" className="mt-1 w-full rounded-xl border border-stone-300 p-2.5" />
+          <label className="label-field">Crop Name
+            <input required value={newCrop.name} onChange={(e) => setNewCrop((v) => ({ ...v, name: e.target.value }))} placeholder="e.g. Cucumber, Tomato, Chilli" className="input-field mt-1" />
           </label>
-          <label className="block text-sm font-medium text-stone-700">Field
-            <select required value={newCrop.fieldId} onChange={(e) => setNewCrop((v) => ({ ...v, fieldId: e.target.value }))} className="mt-1 w-full rounded-xl border border-stone-300 bg-white p-2.5">
+          <label className="label-field">Field
+            <select required value={newCrop.fieldId} onChange={(e) => setNewCrop((v) => ({ ...v, fieldId: e.target.value }))} className="select-field mt-1">
               {fields.filter((field) => field.farmId === newCrop.farmId).map((field) => <option key={field.id} value={field.id}>{field.name}</option>)}
             </select>
           </label>
-          <label className="block text-sm font-medium text-stone-700">Area (acres)
-            <input required type="number" min="0.1" step="0.1" value={newCrop.area} onChange={(e) => setNewCrop((v) => ({ ...v, area: e.target.value }))} placeholder="Acres" className="mt-1 w-full rounded-xl border border-stone-300 p-2.5" />
+          <label className="label-field">Area (acres)
+            <input required type="number" min="0.1" step="0.1" value={newCrop.area} onChange={(e) => setNewCrop((v) => ({ ...v, area: e.target.value }))} placeholder="Acres" className="input-field mt-1" />
           </label>
-          <label className="block text-sm font-medium text-stone-700">Expected Production ({/tomato|टमाटर/i.test(newCrop.name) ? 'crates' : 'kg'})
-            <input type="number" min="0.01" step="0.01" value={newCrop.targetYield} onChange={(e) => setNewCrop((v) => ({ ...v, targetYield: e.target.value }))} placeholder="Expected total" className="mt-1 w-full rounded-xl border border-stone-300 p-2.5" />
+          <label className="label-field">Expected Production ({/tomato|टमाटर/i.test(newCrop.name) ? 'crates' : 'kg'})
+            <input type="number" min="0.01" step="0.01" value={newCrop.targetYield} onChange={(e) => setNewCrop((v) => ({ ...v, targetYield: e.target.value }))} placeholder="Expected total" className="input-field mt-1" />
           </label>
-          <label className="block text-sm font-medium text-stone-700">Planting Date
-            <input required type="date" value={newCrop.sowingDate} onChange={(e) => setNewCrop((v) => ({ ...v, sowingDate: e.target.value }))} className="mt-1 w-full rounded-xl border border-stone-300 p-2.5" />
+          <label className="label-field">Planting Date
+            <input required type="date" value={newCrop.sowingDate} onChange={(e) => setNewCrop((v) => ({ ...v, sowingDate: e.target.value }))} className="input-field mt-1" />
           </label>
-          <button type="submit" disabled={!fields.some((field) => field.id === newCrop.fieldId)} className="w-full rounded-xl bg-blue-600 px-4 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{editingCropId ? 'Save Crop Changes' : 'Add Crop'}</button>
+          <button type="submit" disabled={!fields.some((field) => field.id === newCrop.fieldId)} className="btn-primary w-full">{editingCropId ? 'Save Crop Changes' : 'Add Crop'}</button>
         </form>
       </Modal>
-    </main>
+    </PageShell>
   );
 }
 
@@ -694,8 +859,8 @@ function CropProductionCard({
   };
 
   const moneyField = (label: string, value: string, onChange: (value: string) => void) => (
-    <label className="text-sm font-semibold text-stone-700">{label} (₹)
-      <input type="number" min="0" step="0.01" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0" className="mt-1 w-full rounded-xl border border-stone-300 bg-white p-2.5" />
+    <label className="label-field">{label} (₹)
+      <input type="number" min="0" step="0.01" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0" className="input-field mt-1" />
     </label>
   );
   const saleGroups = activeSaleRows.reduce<Array<{ cropId: string; startIndex: number; rows: Array<{ line: MultiCropSaleLine; index: number }> }>>((groups, line, index) => {
@@ -710,7 +875,7 @@ function CropProductionCard({
   }, []);
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+    <article className="card overflow-hidden">
       {!allCropsMode && <div className="flex items-center justify-between gap-3 border-b border-stone-100 p-5">
         <div>
           <h2 className="text-lg font-bold text-stone-900">{displayCropName(crop.name)}</h2>
@@ -724,19 +889,19 @@ function CropProductionCard({
         </div>
       </div>}
 
-      {!allCropsMode && <section className="mx-5 mt-4 rounded-xl border border-blue-100 bg-blue-50/60 p-4">
+      {!allCropsMode && <section className="mx-5 mt-4 rounded-xl border border-brand-100 bg-brand-50/60 p-4">
         <div className="mb-3">
           <h3 className="font-bold text-stone-800">Hamali Settings</h3>
           <p className="mt-1 text-xs text-stone-500">Set a fixed hamali rate and the quantity covered by one pack for this crop.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <label className="text-sm font-semibold text-stone-700">Hamali per pack (₹)
-            <input required type="number" min="0" step="0.01" value={hamaliConfig.ratePerPack} onChange={(e) => setHamaliConfig((current) => ({ ...current, ratePerPack: e.target.value }))} className="mt-1 w-full rounded-xl border border-stone-300 bg-white p-2.5" />
+          <label className="label-field">Hamali per pack (₹)
+            <input required type="number" min="0" step="0.01" value={hamaliConfig.ratePerPack} onChange={(e) => setHamaliConfig((current) => ({ ...current, ratePerPack: e.target.value }))} className="input-field mt-1" />
           </label>
-          <label className="text-sm font-semibold text-stone-700">Pack size ({quantityUnit})
-            <input required type="number" min="0.01" step={isTomato ? 1 : 0.01} value={hamaliConfig.packSize} onChange={(e) => setHamaliConfig((current) => ({ ...current, packSize: e.target.value }))} className="mt-1 w-full rounded-xl border border-stone-300 bg-white p-2.5" />
+          <label className="label-field">Pack size ({quantityUnit})
+            <input required type="number" min="0.01" step={isTomato ? 1 : 0.01} value={hamaliConfig.packSize} onChange={(e) => setHamaliConfig((current) => ({ ...current, packSize: e.target.value }))} className="input-field mt-1" />
           </label>
-          <button type="button" onClick={saveHamaliSettings} disabled={savingHamali || !hamaliConfigDirty} className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+          <button type="button" onClick={saveHamaliSettings} disabled={savingHamali || !hamaliConfigDirty} className="btn-primary">
             {savingHamali ? 'Saving…' : 'Save Hamali Settings'}
           </button>
         </div>
@@ -745,10 +910,10 @@ function CropProductionCard({
       </section>}
 
       <form onSubmit={submitForm} className="space-y-3 bg-stone-50 p-4 sm:p-5">
-        {editingTarget && <p className="text-sm font-semibold text-blue-700">Edit sale entry</p>}
+        {editingTarget && <p className="text-sm font-semibold text-brand-700">Edit sale entry</p>}
         {!allCropsMode && <p className="text-xs text-stone-500">Select a date, then add one row per crop rate. Repeat the same crop for separate rates.</p>}
-        <label className="block max-w-xs text-sm font-semibold text-stone-700">Date
-          <input required type="date" value={draft.entryDate} onChange={(e) => onDraftChange({ entryDate: e.target.value })} className="mt-1 w-full rounded-xl border border-stone-300 bg-white p-2.5" />
+        <label className="block max-w-xs label-field">Date
+          <input required type="date" value={draft.entryDate} onChange={(e) => onDraftChange({ entryDate: e.target.value })} className="input-field mt-1" />
         </label>
         <div className="space-y-3">
           {saleGroups.map((group) => {
@@ -768,25 +933,25 @@ function CropProductionCard({
                   ? onDraftChange({ lines: draft.lines.filter((_, i) => i !== index) })
                   : setSaleRows((rows) => rows.filter((_, i) => i !== index));
                 return <div key={index} className="grid items-end gap-2 border-b border-stone-100 pb-2 last:border-0 last:pb-0 sm:grid-cols-[1.1fr_1fr_1fr_auto]">
-                  {lineIndex === 0 ? <label className="text-xs font-semibold text-stone-700">Crop
-                    <select required disabled={Boolean(editingTarget)} value={group.cropId} onChange={(e) => updateGroupCrop(e.target.value)} className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm disabled:bg-stone-100">
+                  {lineIndex === 0 ? <label className="label-field">Crop
+                    <select required disabled={Boolean(editingTarget)} value={group.cropId} onChange={(e) => updateGroupCrop(e.target.value)} className="select-field mt-1 disabled:bg-stone-100">
                       {!editingTarget && <option value="">Select crop</option>}
                       {(editingTarget ? [crop] : availableCrops).map((item) => <option key={item.id} value={item.id}>{displayCropName(item.name)} · {item.field?.name || 'Field'}</option>)}
                     </select>
                   </label> : <div aria-hidden="true" />}
-                  <label className="text-xs font-semibold text-stone-700">Quantity ({rowQuantityUnit})
+                  <label className="label-field">Quantity ({rowQuantityUnit})
                     <div className="mt-1 flex gap-1.5">
                       <button type="button" disabled={rowIsTomato && Number(line.productionKg) <= 1} aria-label={`Decrease quantity by 1 ${rowQuantityUnit}`} onClick={() => updateRow({ productionKg: String(Math.max(rowIsTomato ? 1 : 0, (Number(line.productionKg) || 0) - 1)) })} className="rounded-lg border border-stone-300 px-1.5 text-stone-700 hover:bg-stone-100 disabled:opacity-40"><Minus className="h-3.5 w-3.5" /></button>
-                      <input required type="number" min={rowIsTomato ? 1 : 0.01} step={rowIsTomato ? 1 : 0.01} value={line.productionKg} onChange={(e) => updateRow({ productionKg: e.target.value })} placeholder={rowIsTomato ? 'e.g. 1' : 'e.g. 500'} className="min-w-0 flex-1 rounded-lg border border-stone-300 px-2.5 py-2 text-sm" />
-                      <button type="button" aria-label={`Increase quantity by 1 ${rowQuantityUnit}`} onClick={() => updateRow({ productionKg: String((Number(line.productionKg) || 0) + 1) })} className="rounded-lg bg-blue-600 px-1.5 text-white hover:bg-blue-700"><Plus className="h-3.5 w-3.5" /></button>
+                      <input required type="number" min={rowIsTomato ? 1 : 0.01} step={rowIsTomato ? 1 : 0.01} value={line.productionKg} onChange={(e) => updateRow({ productionKg: e.target.value })} placeholder={rowIsTomato ? 'e.g. 1' : 'e.g. 500'} className="input-field min-w-0 flex-1" />
+                      <button type="button" aria-label={`Increase quantity by 1 ${rowQuantityUnit}`} onClick={() => updateRow({ productionKg: String((Number(line.productionKg) || 0) + 1) })} className="rounded-lg bg-brand-600 px-1.5 text-white hover:bg-brand-700"><Plus className="h-3.5 w-3.5" /></button>
                     </div>
                   </label>
-                  <label className="text-xs font-semibold text-stone-700">Rate (₹ / {rowRateUnit})
-                    <input required type="number" min="0" step="0.01" value={line.ratePerKg} onChange={(e) => updateRow({ ratePerKg: e.target.value })} placeholder="e.g. 40" className="mt-1 w-full rounded-lg border border-stone-300 px-2.5 py-2 text-sm" />
-                    <span className="mt-1 block text-[11px] font-semibold text-blue-700">Line total: {formatCurrency((Number(line.productionKg) || 0) * (Number(line.ratePerKg) || 0))}</span>
+                  <label className="label-field">Rate (₹ / {rowRateUnit})
+                    <input required type="number" min="0" step="0.01" value={line.ratePerKg} onChange={(e) => updateRow({ ratePerKg: e.target.value })} placeholder="e.g. 40" className="input-field mt-1" />
+                    <span className="mt-1 block text-[11px] font-semibold text-brand-700">Line total: {formatCurrency((Number(line.productionKg) || 0) * (Number(line.ratePerKg) || 0))}</span>
                   </label>
                   <div className="flex items-center gap-2">
-                    {!editingTarget && <button type="button" onClick={() => setSaleRows((rows) => [...rows.slice(0, index + 1), { cropId: line.cropId, productionKg: '', ratePerKg: '' }, ...rows.slice(index + 1)])} className="whitespace-nowrap rounded-lg border border-blue-200 px-2.5 py-2 text-[11px] font-semibold text-blue-700 hover:bg-blue-50">+ Add line</button>}
+                    {!editingTarget && <button type="button" onClick={() => setSaleRows((rows) => [...rows.slice(0, index + 1), { cropId: line.cropId, productionKg: '', ratePerKg: '' }, ...rows.slice(index + 1)])} className="whitespace-nowrap rounded-lg border border-brand-200 px-2.5 py-2 text-[11px] font-semibold text-brand-700 hover:bg-brand-50">+ Add line</button>}
                     <button type="button" disabled={activeSaleRows.length === 1} onClick={removeRow} className="rounded-lg border border-stone-300 px-2.5 py-2 text-[11px] font-semibold text-stone-600 hover:bg-stone-100 disabled:opacity-40">Remove</button>
                   </div>
                 </div>;
@@ -795,15 +960,15 @@ function CropProductionCard({
             </section>;
           })}
           <div className="flex flex-wrap gap-2 pt-1">
-          {!editingTarget && <button type="button" onClick={() => setSaleRows((rows) => [...rows, { cropId: '', productionKg: '', ratePerKg: '' }])} className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50">+ Add another crop</button>}
+          {!editingTarget && <button type="button" onClick={() => setSaleRows((rows) => [...rows, { cropId: '', productionKg: '', ratePerKg: '' }])} className="btn-secondary">+ Add another crop</button>}
           </div>
         </div>
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3">
           <div>
-            <p className="text-xs font-semibold text-blue-800">Total Amount · Quantity × Rate</p>
-            <p className="text-[11px] text-blue-700">सभी quantity और rate lines का जोड़</p>
+            <p className="text-xs font-semibold text-brand-800">Total Amount · Quantity × Rate</p>
+            <p className="text-[11px] text-brand-700">सभी quantity और rate lines का जोड़</p>
           </div>
-          <p className="text-lg font-black text-blue-900">{formatCurrency(draftGross)}</p>
+          <p className="text-lg font-black text-brand-900">{formatCurrency(draftGross)}</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {moneyField('Transport Cost', draft.transportCost, (value) => onDraftChange({ transportCost: value }))}
@@ -815,25 +980,25 @@ function CropProductionCard({
             <span className="block font-semibold text-stone-700">Total Hamali</span>
             <span className="mt-1 block text-stone-900">{formatCurrency(draftHamali)} · {editingTarget ? `${draftPackCount} packs` : `${new Set(saleRows.map((row) => row.cropId).filter(Boolean)).size} crops`}</span>
           </div>
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm">
-            <span className="block font-semibold text-emerald-900">Net Amount</span>
-            <span className="mt-1 block text-lg font-black text-emerald-800">{formatCurrency(draftNetAmount)}</span>
-            <span className="mt-1 block text-[11px] text-emerald-800">Total cut: {formatCurrency(draftTotalCuts)} · Hamali + Transport + Commission</span>
+          <div className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm">
+            <span className="block font-semibold text-brand-900">Net Amount</span>
+            <span className="mt-1 block text-lg font-black text-brand-800">{formatCurrency(draftNetAmount)}</span>
+            <span className="mt-1 block text-[11px] text-brand-800">Total cut: {formatCurrency(draftTotalCuts)} · Hamali + Transport + Commission</span>
           </div>
         </div>
         {hamaliConfigDirty && <p className="text-sm font-medium text-amber-700">Save Hamali Settings to apply this rate before recording the sale.</p>}
         <div className="flex gap-2">
-          <button type="submit" disabled={saving || hamaliConfigDirty} className="flex-1 rounded-xl bg-blue-600 px-4 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+          <button type="submit" disabled={saving || hamaliConfigDirty} className="btn-primary flex-1">
             {saving ? 'Saving…' : editingTarget ? 'Save Changes' : saleRows.length > 1 ? 'Add Sale Entries' : 'Add Sale Entry'}
           </button>
-          {editingTarget && <button type="button" onClick={cancelEdit} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-700">Cancel</button>}
+          {editingTarget && <button type="button" onClick={cancelEdit} className="btn-secondary">Cancel</button>}
         </div>
       </form>
 
       {!allCropsMode && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 px-5 py-3">
         <span className="text-sm text-stone-500">Average Rate: {formatCurrency(totals.averageRate)} / {rateUnit}</span>
         <span className="text-sm text-stone-500">Costs: {formatCurrency(totals.costs)}</span>
-        <span className="font-bold text-blue-700">Net Income: {formatCurrency(totals.income)}</span>
+        <span className="font-bold text-brand-700">Net Income: {formatCurrency(totals.income)}</span>
       </div>}
 
       {!allCropsMode && <div className="p-5">
@@ -843,17 +1008,17 @@ function CropProductionCard({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-sm">
-              <thead className="border-b border-stone-200 text-xs text-stone-500">
+              <thead className="table-head border-b border-stone-200">
                 <tr>
-                  <th className="px-2 py-2">Date</th>
-                  <th className="px-2 py-2 text-right">Quantity Sold ({quantityUnit})</th>
-                  <th className="px-2 py-2 text-right">Daily Average Rate / {rateUnit}</th>
-                  <th className="px-2 py-2 text-right">Gross Sales</th>
-                  <th className="px-2 py-2 text-right">Transport</th>
-                  <th className="px-2 py-2 text-right">Hamali</th>
-                  <th className="px-2 py-2 text-right">Commission</th>
-                  <th className="px-2 py-2 text-right">Net Income</th>
-                  <th className="px-2 py-2 text-right">Actions</th>
+                  <th className="table-th">Date</th>
+                  <th className="table-th text-right">Quantity Sold ({quantityUnit})</th>
+                  <th className="table-th text-right">Daily Average Rate / {rateUnit}</th>
+                  <th className="table-th text-right">Gross Sales</th>
+                  <th className="table-th text-right">Transport</th>
+                  <th className="table-th text-right">Hamali</th>
+                  <th className="table-th text-right">Commission</th>
+                  <th className="table-th text-right">Net Income</th>
+                  <th className="table-th text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
@@ -863,16 +1028,16 @@ function CropProductionCard({
                   const averageRate = quantity > 0 ? gross / quantity : 0;
                   const costs = row.transportCost + row.hamaliCost + row.commissionCost;
                   return (
-                  <tr key={row.id}>
-                    <td className="px-2 py-3 text-stone-700">{formatDate(row.entryDate)}</td>
-                    <td className="px-2 py-3 text-right font-medium">{quantity.toLocaleString('en-IN')} {quantityUnit}</td>
-                    <td className="px-2 py-3 text-right">{formatCurrency(averageRate)}</td>
-                    <td className="px-2 py-3 text-right">{formatCurrency(gross)}</td>
-                    <td className="px-2 py-3 text-right">{formatCurrency(row.transportCost)}</td>
-                    <td className="px-2 py-3 text-right">{formatCurrency(row.hamaliCost)}</td>
-                    <td className="px-2 py-3 text-right">{formatCurrency(row.commissionCost)}</td>
-                    <td className="px-2 py-3 text-right font-bold text-stone-900">{formatCurrency(gross - costs)}</td>
-                    <td className="px-2 py-3 text-right">
+                  <tr key={row.id} className="table-row">
+                    <td className="table-td text-stone-700">{formatDate(row.entryDate)}</td>
+                    <td className="table-td text-right font-medium">{quantity.toLocaleString('en-IN')} {quantityUnit}</td>
+                    <td className="table-td text-right">{formatCurrency(averageRate)}</td>
+                    <td className="table-td text-right">{formatCurrency(gross)}</td>
+                    <td className="table-td text-right">{formatCurrency(row.transportCost)}</td>
+                    <td className="table-td text-right">{formatCurrency(row.hamaliCost)}</td>
+                    <td className="table-td text-right">{formatCurrency(row.commissionCost)}</td>
+                    <td className="table-td text-right font-bold text-stone-900">{formatCurrency(gross - costs)}</td>
+                    <td className="table-td text-right">
                       {row.editable ? (
                         <div className="flex justify-end gap-2">
                           <button type="button" aria-label="Edit sale entry" onClick={() => editHistory(row)} className="rounded-lg border border-stone-300 p-2 text-stone-700 hover:bg-stone-100"><Pencil className="h-4 w-4" /></button>
@@ -888,21 +1053,57 @@ function CropProductionCard({
           </div>
         )}
       </div>}
-      {!allCropsMode && <div className="border-t border-stone-100 p-5">
-        <h3 className="mb-3 font-bold text-stone-800">Fertilizer Applications</h3>
+      {!allCropsMode && <div className="border-t border-stone-100 bg-stone-50/40 p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-100">
+              <FlaskConical className="h-4 w-4" />
+            </span>
+            <div>
+              <h3 className="font-bold text-stone-900">Fertilizer Applications</h3>
+              <p className="text-xs text-stone-500">खाद / उर्वरक प्रयोग का रिकॉर्ड</p>
+            </div>
+          </div>
+          {fertilizerHistory.length > 0 && (
+            <span className="chip-neutral">{fertilizerHistory.length} entries</span>
+          )}
+        </div>
         {!fertilizerHistory.length ? (
-          <p className="rounded-xl bg-stone-50 p-4 text-center text-sm text-stone-500">No fertilizer has been applied to this crop yet.</p>
+          <div className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-center">
+            <FlaskConical className="mx-auto mb-2 h-6 w-6 text-stone-300" />
+            <p className="text-sm text-stone-500">No fertilizer has been applied to this crop yet.</p>
+            <p className="mt-0.5 text-xs text-stone-400">Record an application from the Fertilizer page.</p>
+          </div>
         ) : (
-          <div className="divide-y divide-stone-100 rounded-xl border border-stone-200">
-            {fertilizerHistory.map((application) => (
-              <div key={application.id} className="flex flex-wrap items-start justify-between gap-2 p-3 text-sm">
-                <span className="min-w-28 font-medium text-stone-700">{formatDate(application.applicationDate)}</span>
-                <div className="min-w-0 flex-1 text-stone-700">
-                  <p className="font-semibold">{application.title}{application.detail ? ` · ${application.detail}` : ''}</p>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5">
+              <span className="text-xs font-semibold text-amber-900">Total fertilizer cost on this crop</span>
+              <span className="text-sm font-black text-amber-900">
+                {formatCurrency(fertilizerHistory.reduce((sum, application) => sum + application.totalCost, 0))}
+              </span>
+            </div>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {fertilizerHistory.map((application) => (
+                <div
+                  key={application.id}
+                  className="flex items-start gap-3 rounded-xl border border-stone-200 bg-white p-3.5 shadow-sm transition-shadow hover:shadow-card"
+                >
+                  <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-100">
+                    <CalendarDays className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-stone-800">{application.title}</p>
+                    {application.detail && (
+                      <p className="mt-0.5 truncate text-xs text-stone-500">{application.detail}</p>
+                    )}
+                    <p className="mt-1 text-[11px] font-medium text-stone-400">
+                      {formatDate(application.applicationDate)}
+                    </p>
+                  </div>
+                  <span className="chip-brand flex-shrink-0">{formatCurrency(application.totalCost)}</span>
                 </div>
-                <strong className="text-stone-900">{formatCurrency(application.totalCost)}</strong>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         )}
       </div>}
@@ -912,9 +1113,9 @@ function CropProductionCard({
 
 function SummaryMetric({ title, value, emphasize = false }: { title: string; value: string; emphasize?: boolean }) {
   return (
-    <div className="rounded-xl border border-blue-100 bg-white/80 p-3">
+    <div className="rounded-xl border border-brand-100 bg-white/80 p-3">
       <p className="text-xs font-medium text-stone-500">{title}</p>
-      <p className={`mt-1 text-lg font-black ${emphasize ? 'text-blue-700' : 'text-stone-900'}`}>{value}</p>
+      <p className={`mt-1 text-lg font-black ${emphasize ? 'text-brand-700' : 'text-stone-900'}`}>{value}</p>
     </div>
   );
 }

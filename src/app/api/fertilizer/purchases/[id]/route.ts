@@ -32,7 +32,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
         data: { purchaseDate, quantity, ratePerUnit, totalCost, supplier: String(body.supplier || '').trim() || null, notes: String(body.notes || '').trim() || null },
         include: { inventoryItem: true },
       });
-    });
+    }, { maxWait: 10_000, timeout: 30_000 });
     return NextResponse.json(updated);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unable to update purchase entry.';
@@ -51,7 +51,7 @@ export async function DELETE(_request: NextRequest, { params }: { params: { id: 
       const estimatedStockValue = Math.max(0, item.quantity * item.unitPrice - purchase.totalCost);
       await tx.inventoryItem.update({ where: { id: item.id }, data: { quantity: Math.max(0, newStock), unitPrice: newStock > 0 ? estimatedStockValue / newStock : 0 } });
       await tx.fertilizerPurchase.delete({ where: { id: purchase.id } });
-    });
+    }, { maxWait: 10_000, timeout: 30_000 });
     return NextResponse.json({ success: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unable to delete purchase entry.';

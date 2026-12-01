@@ -2,11 +2,12 @@
 
 import React, { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useFarm } from '@/context/FarmContext';
-import { FlaskConical, Plus, Sprout, ShoppingBag, Pencil, Trash2, Save, X } from 'lucide-react';
+import { FlaskConical, Plus, Sprout, ShoppingBag, Pencil, Trash2, Save, X, ChevronDown, ChevronUp } from 'lucide-react';
 import { Modal } from '@/components/common/Modal';
+import { PageHeader, PageShell, Section } from '@/components/layout/PageLayout';
 
-type FertilizerItem = { id: string; farmId: string; name: string; quantity: number; unit: string; unitPrice: number; minStockAlert: number; notes?: string | null };
-type CropOption = { id: string; farmId: string; name: string; variety?: string | null; field?: { name: string }; fieldSection?: { name: string } | null };
+type FertilizerItem = { id: string; farmId: string; name: string; quantity: number; unit: string; unitPrice: number; minStockAlert: number; notes?: string | null; category?: string | null };
+type CropOption = { id: string; farmId: string; name: string; area?: number; variety?: string | null; field?: { name: string }; fieldSection?: { name: string } | null };
 type Purchase = { id: string; purchaseDate: string; quantity: number; unit: string; ratePerUnit: number; totalCost: number; supplier?: string | null; notes?: string | null; inventoryItem: FertilizerItem };
 type Application = { id: string; applicationDate: string; quantity: number; unit: string; unitPrice: number; totalCost: number; method?: string | null; notes?: string | null; crop: CropOption; inventoryItem: FertilizerItem };
 type ApplicationHistoryRow = {
@@ -19,16 +20,20 @@ type ApplicationHistoryRow = {
   totalCost: number;
   applications: { id: string; name: string; quantity: number; unit: string }[];
 };
-type MixIngredient = { inventoryItemId: string; quantity: number; unit: string; inventoryItem?: FertilizerItem | null };
-type CropMix = { id: string; name: string; items: MixIngredient[]; crop: CropOption };
+type MixIngredient = { inventoryItemId: string; quantity: number; unit: string; inventoryItem?: FertilizerItem | null; doseCost?: number | null };
+type CropMix = { id: string; name: string; items: MixIngredient[]; crop: CropOption; totalCostPerAcre?: number | null };
 
 const today = () => {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
   const get = (type: string) => parts.find((part) => part.type === type)?.value || '';
   return `${get('year')}-${get('month')}-${get('day')}`;
 };
-const inputClass = 'mt-1 w-full rounded-xl border border-stone-300 bg-white p-2.5 text-sm';
-const labelClass = 'text-sm font-semibold text-stone-700';
+const inputClass = 'input-field mt-1';
+const labelClass = 'label-field';
+
+type MixRow = { inventoryItemId: string; quantity: string; unit: string };
+
+const emptyMixRow = (): MixRow => ({ inventoryItemId: '', quantity: '', unit: '' });
 
 export default function FertilizerPage() {
   const { selectedFarmId, farms } = useFarm();
@@ -44,33 +49,43 @@ export default function FertilizerPage() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [editingPurchaseId, setEditingPurchaseId] = useState<string | null>(null);
+  const [editingMixId, setEditingMixId] = useState<string | null>(null);
+  const [isMixFormOpen, setIsMixFormOpen] = useState(false);
+  const [isSavedMixesOpen, setIsSavedMixesOpen] = useState(false);
+  const [expandedPurchaseDate, setExpandedPurchaseDate] = useState<string | null>(null);
+  const [applyingMix, setApplyingMix] = useState<CropMix | null>(null);
+  const [mixApplyDate, setMixApplyDate] = useState(today());
+  const [mixCropAreas, setMixCropAreas] = useState<Record<string, string>>({});
   const [editPurchaseForm, setEditPurchaseForm] = useState({ name: '', quantity: '', totalPrice: '', purchaseDate: '', supplier: '', notes: '' });
   const [editingApplication, setEditingApplication] = useState<ApplicationHistoryRow | null>(null);
   const [applicationEditDate, setApplicationEditDate] = useState('');
   const [applicationEditQuantities, setApplicationEditQuantities] = useState<Record<string, string>>({});
   const [purchaseForm, setPurchaseForm] = useState({ purchaseDate: today(), supplier: '', notes: '' });
   const [purchaseRows, setPurchaseRows] = useState([{ inventoryItemId: '__new__', name: '', quantity: '', unit: 'kg', totalPrice: '' }]);
-  const [applicationForm, setApplicationForm] = useState({ cropId: '', inventoryItemId: '', quantity: '', applicationDate: today(), method: 'Fertigation', notes: '' });
-  const [mixForm, setMixForm] = useState({ cropId: '', name: '', items: [{ inventoryItemId: '', quantity: '', unit: '' }] });
-  const [applyDates, setApplyDates] = useState<Record<string, string>>({});
-  const selectedStock = items.find((item) => item.id === applicationForm.inventoryItemId);
-  const totalStockValue = useMemo(() => items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0), [items]);
+  const [applicationForm, setApplicationForm] = useState({ cropId: '', pesticideId: '', pesticideQuantity: '', fertilizerId: '', fertilizerQuantity: '', applicationDate: today(), method: 'Fertigation', notes: '' });
+  const [mixForm, setMixForm] = useState({ cropId: '', name: '', pesticides: [emptyMixRow()], fertilizers: [emptyMixRow()] });
+  const fertilizerItems = useMemo(() => items.filter((item) => item.category !== 'PESTICIDE'), [items]);
+  const pesticideItems = useMemo(() => items.filter((item) => item.category === 'PESTICIDE'), [items]);
+  const selectedPesticide = items.find((item) => item.id === applicationForm.pesticideId);
+  const selectedFertilizer = items.find((item) => item.id === applicationForm.fertilizerId);
+  const filledMixRows = [...mixForm.pesticides, ...mixForm.fertilizers].filter((row) => row.inventoryItemId);
+  const totalStockValue = useMemo(() => fertilizerItems.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0), [fertilizerItems]);
 
   const loadData = async () => {
     if (!farmId) { setLoading(false); return; }
     setLoading(true);
     setError('');
     try {
-      const [stockResponse, cropResponse, purchaseResponse, applicationResponse, mixResponse] = await Promise.all([
-        fetch(`/api/harvest?farmId=${farmId}`), fetch(`/api/crops?farmId=${farmId}`),
+      const [optionsResponse, purchaseResponse, applicationResponse, mixResponse] = await Promise.all([
+        fetch(`/api/fertilizer/options?farmId=${farmId}`),
         fetch(`/api/fertilizer/purchases?farmId=${farmId}`), fetch(`/api/fertilizer/applications?farmId=${farmId}`), fetch(`/api/fertilizer/combinations?farmId=${farmId}`),
       ]);
-      const [stockData, cropData, purchaseData, applicationData, mixData] = await Promise.all([stockResponse.json(), cropResponse.json(), purchaseResponse.json(), applicationResponse.json(), mixResponse.json()]);
-      for (const [response, data] of [[stockResponse, stockData], [cropResponse, cropData], [purchaseResponse, purchaseData], [applicationResponse, applicationData], [mixResponse, mixData]] as const) {
+      const [optionsData, purchaseData, applicationData, mixData] = await Promise.all([optionsResponse.json(), purchaseResponse.json(), applicationResponse.json(), mixResponse.json()]);
+      for (const [response, data] of [[optionsResponse, optionsData], [purchaseResponse, purchaseData], [applicationResponse, applicationData], [mixResponse, mixData]] as const) {
         if (!response.ok) throw new Error(data.error || 'Unable to load fertilizer records.');
       }
-      setItems((stockData.inventoryItems || []).filter((item: FertilizerItem & { category: string }) => item.category === 'FERTILIZER'));
-      setCrops(cropData || []);
+      setItems(optionsData.inventoryItems || []);
+      setCrops(optionsData.crops || []);
       setPurchases(purchaseData || []);
       setApplications(applicationData || []);
       setMixes(mixData || []);
@@ -80,23 +95,36 @@ export default function FertilizerPage() {
 
   useEffect(() => { loadData(); }, [farmId]);
   const submit = async (event: FormEvent, kind: 'purchase' | 'application') => {
-    event.preventDefault(); setSaving(true); setError(''); setMessage('');
+    event.preventDefault(); setError(''); setMessage('');
     const isPurchase = kind === 'purchase';
+    let body: Record<string, unknown>;
+    if (isPurchase) {
+      body = { farmId, ...purchaseForm, entries: purchaseRows.map((row) => ({ ...row, inventoryItemId: row.inventoryItemId === '__new__' ? '' : row.inventoryItemId, ...purchaseForm })) };
+    } else {
+      const entries = [
+        ...(applicationForm.pesticideId ? [{ inventoryItemId: applicationForm.pesticideId, quantity: Number(applicationForm.pesticideQuantity) }] : []),
+        ...(applicationForm.fertilizerId ? [{ inventoryItemId: applicationForm.fertilizerId, quantity: Number(applicationForm.fertilizerQuantity) }] : []),
+      ];
+      if (!entries.length) { setError('Select at least one fertilizer or pesticide to apply.'); return; }
+      if (entries.some((entry) => !Number.isFinite(entry.quantity) || entry.quantity <= 0)) { setError('Enter a positive quantity for each selected item.'); return; }
+      body = { cropId: applicationForm.cropId, applicationDate: applicationForm.applicationDate, method: applicationForm.method, notes: applicationForm.notes, entries };
+    }
+    setSaving(true);
     try {
       const response = await fetch(`/api/fertilizer/${isPurchase ? 'purchases' : 'applications'}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(isPurchase
-          ? { farmId, ...purchaseForm, entries: purchaseRows.map((row) => ({ ...row, inventoryItemId: row.inventoryItemId === '__new__' ? '' : row.inventoryItemId, ...purchaseForm })) }
-          : applicationForm),
+        body: JSON.stringify(body),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to save fertilizer record.');
-      setMessage(isPurchase ? `${purchaseRows.length} fertilizer purchase${purchaseRows.length === 1 ? '' : 's'} saved and added to stock.` : 'Application saved, stock reduced, and crop expense recorded.');
       if (isPurchase) {
+        setMessage(`${purchaseRows.length} fertilizer purchase${purchaseRows.length === 1 ? '' : 's'} saved and added to stock.`);
         setPurchaseForm({ purchaseDate: today(), supplier: '', notes: '' });
         setPurchaseRows([{ inventoryItemId: '__new__', name: '', quantity: '', unit: 'kg', totalPrice: '' }]);
+      } else {
+        setMessage('Application saved, stock reduced, and crop expense recorded.');
+        setApplicationForm((current) => ({ ...current, pesticideId: '', pesticideQuantity: '', fertilizerId: '', fertilizerQuantity: '', applicationDate: today(), notes: '' }));
       }
-      else setApplicationForm((current) => ({ ...current, inventoryItemId: '', quantity: '', applicationDate: today(), notes: '' }));
       await loadData();
     } catch (err) { setError(err instanceof Error ? err.message : 'Unable to save fertilizer record.'); }
     finally { setSaving(false); }
@@ -133,37 +161,105 @@ export default function FertilizerPage() {
     finally { setSaving(false); }
   };
 
-  const updateMixIngredient = (index: number, changes: Partial<(typeof mixForm.items)[number]>) => setMixForm((current) => ({
-    ...current,
-    items: current.items.map((row, rowIndex) => rowIndex === index ? { ...row, ...changes } : row),
-  }));
+  const setMixSection = (section: 'pesticides' | 'fertilizers', updater: (rows: MixRow[]) => MixRow[]) => setMixForm((current) => (
+    section === 'pesticides'
+      ? { ...current, pesticides: updater(current.pesticides) }
+      : { ...current, fertilizers: updater(current.fertilizers) }
+  ));
+
+  const updateMixIngredient = (section: 'pesticides' | 'fertilizers', index: number, changes: Partial<MixRow>) => setMixSection(section, (rows) => rows.map((row, rowIndex) => (rowIndex === index ? { ...row, ...changes } : row)));
 
   const saveMix = async (event: FormEvent) => {
     event.preventDefault(); setSaving(true); setError(''); setMessage('');
     try {
-      const response = await fetch('/api/fertilizer/combinations', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cropId: mixForm.cropId, name: mixForm.name, items: mixForm.items.map((row) => ({ ...row, quantity: Number(row.quantity) })) }),
+      const response = await fetch(editingMixId ? `/api/fertilizer/combinations/${editingMixId}` : '/api/fertilizer/combinations', {
+        method: editingMixId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cropId: mixForm.cropId, name: mixForm.name, items: filledMixRows.map((row) => ({ ...row, quantity: Number(row.quantity) })) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to save fertilizer combination.');
-      setMessage(`Combination saved for ${cropLabel(data.crop)}.`);
-      setMixForm({ cropId: '', name: '', items: [{ inventoryItemId: '', quantity: '', unit: '' }] });
+      setMessage(`Combination ${editingMixId ? 'updated' : 'saved'} for ${cropLabel(data.crop)}.`);
+      setEditingMixId(null);
+      setIsMixFormOpen(false);
+      setMixForm({ cropId: '', name: '', pesticides: [emptyMixRow()], fertilizers: [emptyMixRow()] });
       await loadData();
     } catch (err) { setError(err instanceof Error ? err.message : 'Unable to save fertilizer combination.'); }
     finally { setSaving(false); }
   };
 
-  const applyMix = async (mix: CropMix) => {
+  const beginEditMix = (mix: CropMix) => {
+    setEditingMixId(mix.id);
+    const toRow = (item: (typeof mix.items)[number]) => ({ inventoryItemId: item.inventoryItemId, quantity: String(item.quantity), unit: item.unit });
+    const pesticides = mix.items.filter((item) => item.inventoryItem?.category === 'PESTICIDE').map(toRow);
+    const fertilizers = mix.items.filter((item) => item.inventoryItem?.category !== 'PESTICIDE').map(toRow);
+    setMixForm({
+      cropId: mix.crop.id,
+      name: mix.name,
+      pesticides: pesticides.length ? pesticides : [emptyMixRow()],
+      fertilizers: fertilizers.length ? fertilizers : [emptyMixRow()],
+    });
+    setError('');
+    setMessage('');
+    setIsMixFormOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const closeMixForm = () => {
+    setIsMixFormOpen(false);
+    setEditingMixId(null);
+    setMixForm({ cropId: '', name: '', pesticides: [emptyMixRow()], fertilizers: [emptyMixRow()] });
+  };
+
+  const renderMixSection = (section: 'pesticides' | 'fertilizers', options: FertilizerItem[], title: string, hint: string) => (
+    <div className="rounded-xl border border-stone-200 p-4">
+      <p className="text-sm font-bold text-stone-800">{title}</p>
+      <p className="mb-3 text-xs text-stone-500">{hint}</p>
+      <div className="space-y-3">
+        {mixForm[section].map((row, index) => {
+          const item = items.find((candidate) => candidate.id === row.inventoryItemId);
+          const doseUnits = item ? (item.unit.toLowerCase() === 'litre' ? [item.unit, 'ml'] : item.unit.toLowerCase() === 'kg' ? [item.unit, 'g'] : [item.unit]) : [];
+          return (
+            <div key={index} className="grid items-end gap-3 rounded-xl border border-stone-200 bg-stone-50/60 p-3 sm:grid-cols-[1.5fr_1fr_1fr_auto]">
+              <label className={labelClass}>{title}<select value={row.inventoryItemId} onChange={(event) => { const selected = items.find((candidate) => candidate.id === event.target.value); updateMixIngredient(section, index, { inventoryItemId: event.target.value, unit: selected?.unit || '' }); }} className={inputClass}><option value="">Choose item</option>{options.map((stock) => <option key={stock.id} value={stock.id}>{stock.name} · {stock.quantity} {stock.unit} in stock</option>)}</select></label>
+              <label className={labelClass}>Dose per Acre<input type="number" min="0.001" step="0.001" value={row.quantity} onChange={(event) => updateMixIngredient(section, index, { quantity: event.target.value })} placeholder="e.g. 200" className={inputClass} /></label>
+              <label className={labelClass}>Dose Unit<select disabled={!item} value={row.unit} onChange={(event) => updateMixIngredient(section, index, { unit: event.target.value })} className={inputClass}>{!item && <option value="">Select item first</option>}{doseUnits.map((unit) => <option key={unit} value={unit}>{unit}</option>)}</select></label>
+              <button type="button" disabled={mixForm[section].length <= 1} onClick={() => setMixSection(section, (rows) => rows.filter((_, rowIndex) => rowIndex !== index))} className="rounded-xl border border-rose-200 p-2.5 text-rose-700 disabled:opacity-30" aria-label={`Remove ${title.toLowerCase()} from combination`}><Trash2 className="h-4 w-4" /></button>
+            </div>
+          );
+        })}
+      </div>
+      <button type="button" onClick={() => setMixSection(section, (rows) => [...rows, emptyMixRow()])} className="btn-secondary mt-3"><Plus className="h-4 w-4" />Add {title}</button>
+    </div>
+  );
+
+  const openApplyMix = (mix: CropMix) => {
+    setApplyingMix(mix);
+    setMixApplyDate(today());
+    setMixCropAreas({});
+    setError('');
+    setMessage('');
+  };
+
+  const applyMix = async () => {
+    if (!applyingMix) return;
+    const cropApplications = Object.entries(mixCropAreas)
+      .filter(([, area]) => area !== '')
+      .map(([cropId, area]) => ({ cropId, area: Number(area) }));
+    if (!cropApplications.length || cropApplications.some((row) => !Number.isFinite(row.area) || row.area <= 0)) {
+      setError('Select at least one crop and enter a valid area for each selected crop.');
+      return;
+    }
+    const mix = applyingMix;
     setSaving(true); setError(''); setMessage('');
     try {
       const response = await fetch(`/api/fertilizer/combinations/${mix.id}/apply`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ applicationDate: applyDates[mix.id] || today() }),
+        body: JSON.stringify({ applicationDate: mixApplyDate, cropApplications }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to apply fertilizer combination.');
-      setMessage(`${mix.name} applied to ${cropLabel(mix.crop)}. Stock and crop expenses updated.`);
+      setApplyingMix(null);
+      setMessage(`${mix.name} applied to ${cropApplications.length} crop${cropApplications.length === 1 ? '' : 's'}. Stock and crop expenses updated.`);
       await loadData();
     } catch (err) { setError(err instanceof Error ? err.message : 'Unable to apply fertilizer combination.'); }
     finally { setSaving(false); }
@@ -201,6 +297,27 @@ export default function FertilizerPage() {
     }
     return Array.from(rows.values()).sort((a, b) => new Date(b.applicationDate).getTime() - new Date(a.applicationDate).getTime());
   }, [applications]);
+  const applicationDateGroups = useMemo(() => {
+    const groups = new Map<string, ApplicationHistoryRow[]>();
+    for (const application of applicationHistory) {
+      const group = groups.get(application.dateKey) || [];
+      group.push(application);
+      groups.set(application.dateKey, group);
+    }
+    return Array.from(groups.entries()).map(([dateKey, rows]) => ({ dateKey, rows }));
+  }, [applicationHistory]);
+  const purchaseDateGroups = useMemo(() => {
+    const groups = new Map<string, Purchase[]>();
+    for (const purchase of purchases) {
+      const dateKey = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+      }).format(new Date(purchase.purchaseDate));
+      const group = groups.get(dateKey) || [];
+      group.push(purchase);
+      groups.set(dateKey, group);
+    }
+    return Array.from(groups.entries()).map(([dateKey, rows]) => ({ dateKey, rows }));
+  }, [purchases]);
 
   const beginEditApplication = (row: ApplicationHistoryRow) => {
     setEditingApplication(row);
@@ -246,21 +363,29 @@ export default function FertilizerPage() {
     finally { setSaving(false); }
   };
 
-  return <main className="mx-auto max-w-6xl space-y-5 pb-12">
-    <header className="flex flex-col justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center">
-      <div><h1 className="flex items-center gap-2 text-2xl font-bold text-stone-900"><FlaskConical className="h-6 w-6 text-blue-600" /> Fertilizer (Khad)</h1><p className="mt-1 text-sm text-stone-500">Track purchases, available stock, and crop-wise fertilizer use.</p></div>
-      <div className="rounded-xl bg-blue-50 px-4 py-3 text-sm"><span className="text-stone-600">Current stock value</span><p className="font-bold text-blue-800">{currency(totalStockValue)}</p></div>
-    </header>
-    {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</div>}
-    {message && <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">{message}</div>}
+  return <PageShell>
+    <PageHeader
+      title="Fertilizer (Khad)"
+      subtitle="Track purchases, available stock, and crop-wise fertilizer use."
+      icon={<FlaskConical className="h-6 w-6 text-brand-600" />}
+      actions={(
+        <div className="rounded-xl border border-brand-100 bg-brand-50 px-4 py-3 text-sm"><span className="text-stone-600">Current stock value</span><p className="font-bold text-brand-800">{currency(totalStockValue)}</p></div>
+      )}
+    />
+    {error && <div className="alert-error">{error}</div>}
+    {message && <div className="alert-success">{message}</div>}
     <div className="flex gap-2 rounded-xl bg-stone-100 p-1">
-      <button onClick={() => setTab('stock')} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${tab === 'stock' ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600'}`}><ShoppingBag className="h-4 w-4" /> Stock & Purchases</button>
-      <button onClick={() => setTab('applications')} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${tab === 'applications' ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600'}`}><Sprout className="h-4 w-4" /> Crop Applications</button>
+      <button onClick={() => setTab('stock')} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${tab === 'stock' ? 'bg-white text-brand-700 shadow-sm' : 'text-stone-600'}`}><ShoppingBag className="h-4 w-4" /> Stock & Purchases</button>
+      <button onClick={() => setTab('applications')} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${tab === 'applications' ? 'bg-white text-brand-700 shadow-sm' : 'text-stone-600'}`}><Sprout className="h-4 w-4" /> Crop Applications</button>
     </div>
 
     {tab === 'stock' ? <>
-      <form onSubmit={(event) => submit(event, 'purchase')} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5">
-        <div><h2 className="text-lg font-bold text-stone-900">Record Fertilizer Purchase</h2><p className="mt-1 text-xs text-stone-500">Add multiple fertilizers from the same purchase and save them together.</p></div>
+      <Section
+        title="Record Fertilizer Purchase"
+        subtitle="Add multiple fertilizers from the same purchase and save them together."
+        bodyClassName="p-5"
+      >
+        <form onSubmit={(event) => submit(event, 'purchase')} className="space-y-4">
         <div className="space-y-3">
           {purchaseRows.map((row, index) => {
             const selectedItem = items.find((item) => item.id === row.inventoryItemId);
@@ -271,7 +396,7 @@ export default function FertilizerPage() {
                   const inventoryItemId = event.target.value;
                   const item = items.find((candidate) => candidate.id === inventoryItemId);
                   updateRow({ inventoryItemId, name: item?.name || '', unit: item?.unit || 'kg' });
-                }} className={inputClass}><option value="__new__">Add new</option>{items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+                }} className={inputClass}><option value="__new__">Add new</option>{fertilizerItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
               </label>
               <label className={labelClass}>Name<input required value={row.name} disabled={Boolean(selectedItem)} onChange={(event) => updateRow({ name: event.target.value })} placeholder="Urea, DAP, NPK" className={inputClass} /></label>
               <label className={labelClass}>Quantity<input required type="number" min="0.01" step="0.01" value={row.quantity} onChange={(event) => updateRow({ quantity: event.target.value })} className={inputClass} /></label>
@@ -280,100 +405,166 @@ export default function FertilizerPage() {
               <button type="button" disabled={purchaseRows.length === 1} onClick={() => setPurchaseRows((rows) => rows.filter((_, rowIndex) => rowIndex !== index))} className="rounded-xl border border-rose-200 px-3 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-40">Remove</button>
             </div>;
           })}
-          <button type="button" onClick={() => setPurchaseRows((rows) => [...rows, { inventoryItemId: '__new__', name: '', quantity: '', unit: 'kg', totalPrice: '' }])} className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50"><Plus className="h-4 w-4" /> Add fertilizer</button>
+          <button type="button" onClick={() => setPurchaseRows((rows) => [...rows, { inventoryItemId: '__new__', name: '', quantity: '', unit: 'kg', totalPrice: '' }])} className="btn-soft"><Plus className="h-4 w-4" /> Add fertilizer</button>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className={labelClass}>Purchase Date<input required type="date" value={purchaseForm.purchaseDate} onChange={(event) => setPurchaseForm({ ...purchaseForm, purchaseDate: event.target.value })} className={inputClass} /></label>
           <label className={labelClass}>Purchased From<input value={purchaseForm.supplier} onChange={(event) => setPurchaseForm({ ...purchaseForm, supplier: event.target.value })} placeholder="Shop or supplier" className={inputClass} /></label>
           <label className={labelClass}>Notes (optional)<input value={purchaseForm.notes} onChange={(event) => setPurchaseForm({ ...purchaseForm, notes: event.target.value })} className={inputClass} /></label>
         </div>
-        <div className="flex justify-end"><button type="submit" disabled={saving || !farmId} className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"><Plus className="h-4 w-4" />{saving ? 'Saving…' : 'Save Purchases'}</button></div>
-      </form>
-      <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm"><div className="flex items-center justify-between border-b border-stone-200 bg-stone-50 px-5 py-4"><h2 className="font-bold text-stone-800">Available Fertilizer Stock</h2><span className="text-sm text-stone-500">{items.length} items</span></div>
-        {loading ? <p className="p-8 text-center text-stone-500">Loading stock…</p> : items.length === 0 ? <p className="p-8 text-center text-sm text-stone-500">No fertilizer in stock yet. Record your first purchase above.</p> : <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">{items.map((item) => <article key={item.id} className="rounded-xl border border-stone-200 p-4"><h3 className="font-bold text-stone-900">{item.name}</h3><p className="mt-2 text-sm text-stone-500">Available stock</p><p className={`text-xl font-bold ${item.quantity <= item.minStockAlert ? 'text-amber-700' : 'text-stone-900'}`}>{item.quantity} {item.unit}</p><p className="mt-1 text-sm text-stone-600">Average cost: {currency(item.unitPrice)} / unit</p>{item.quantity <= item.minStockAlert && <p className="mt-2 text-xs font-semibold text-amber-700">Low stock</p>}</article>)}</div>}
-      </section>
-      <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
-        <div className="border-b border-stone-200 bg-stone-50 px-5 py-4"><h2 className="font-bold text-stone-800">Purchase History</h2></div>
+        <div className="flex justify-end"><button type="submit" disabled={saving || !farmId} className="btn-primary"><Plus className="h-4 w-4" />{saving ? 'Saving…' : 'Save Purchases'}</button></div>
+        </form>
+      </Section>
+      <Section title="Available Fertilizer Stock" actions={<span className="text-sm text-stone-500">{fertilizerItems.length} items</span>} bodyClassName="">
+        {loading ? <p className="p-8 text-center text-stone-500">Loading stock…</p> : fertilizerItems.length === 0 ? <p className="p-8 text-center text-sm text-stone-500">No fertilizer in stock yet. Record your first purchase above.</p> : <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">{fertilizerItems.map((item) => <article key={item.id} className="card-interactive p-4"><h3 className="font-bold text-stone-900">{item.name}</h3><p className="mt-2 text-sm text-stone-500">Available stock</p><p className={`text-xl font-bold ${item.quantity <= item.minStockAlert ? 'text-amber-700' : 'text-stone-900'}`}>{item.quantity} {item.unit}</p><p className="mt-1 text-sm text-stone-600">Average cost: {currency(item.unitPrice)} / unit</p>{item.quantity <= item.minStockAlert && <p className="mt-2 text-xs font-semibold text-amber-700">Low stock</p>}</article>)}</div>}
+      </Section>
+      <Section title="Purchase History" bodyClassName="">
         {loading ? <p className="p-6 text-center text-stone-500">Loading…</p> : purchases.length === 0 ? <p className="p-6 text-center text-sm text-stone-500">Purchases will appear here.</p> : <div className="divide-y divide-stone-100">
-          {purchases.map((purchase) => editingPurchaseId === purchase.id ? (
-            <form key={purchase.id} onSubmit={(event) => savePurchaseEdit(event, purchase)} className="grid gap-3 bg-blue-50/50 p-4 sm:grid-cols-2 lg:grid-cols-3">
-              <label className={labelClass}>Fertilizer Name<input required value={editPurchaseForm.name} onChange={(event) => setEditPurchaseForm({ ...editPurchaseForm, name: event.target.value })} className={inputClass} /></label>
-              <label className={labelClass}>Purchase Date<input required type="date" value={editPurchaseForm.purchaseDate} onChange={(event) => setEditPurchaseForm({ ...editPurchaseForm, purchaseDate: event.target.value })} className={inputClass} /></label>
-              <label className={labelClass}>Quantity ({purchase.unit})<input required type="number" min="0.01" step="0.01" value={editPurchaseForm.quantity} onChange={(event) => setEditPurchaseForm({ ...editPurchaseForm, quantity: event.target.value })} className={inputClass} /></label>
-              <label className={labelClass}>Total Price for This Quantity (₹)<input required type="number" min="0" step="0.01" value={editPurchaseForm.totalPrice} onChange={(event) => setEditPurchaseForm({ ...editPurchaseForm, totalPrice: event.target.value })} className={inputClass} />{Number(editPurchaseForm.quantity) > 0 && Number(editPurchaseForm.totalPrice) >= 0 && editPurchaseForm.totalPrice !== '' && <span className="mt-1 block text-xs text-stone-500">Effective rate: {currency(Number(editPurchaseForm.totalPrice) / Number(editPurchaseForm.quantity))} per {purchase.unit}</span>}</label>
-              <label className={labelClass}>Purchased From<input value={editPurchaseForm.supplier} onChange={(event) => setEditPurchaseForm({ ...editPurchaseForm, supplier: event.target.value })} className={inputClass} /></label>
-              <label className={labelClass}>Notes<input value={editPurchaseForm.notes} onChange={(event) => setEditPurchaseForm({ ...editPurchaseForm, notes: event.target.value })} className={inputClass} /></label>
-              <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-3"><button type="button" onClick={() => setEditingPurchaseId(null)} className="flex items-center gap-1 rounded-lg border border-stone-300 px-3 py-2 text-sm font-semibold text-stone-700"><X className="h-4 w-4" />Cancel</button><button type="submit" disabled={saving} className="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"><Save className="h-4 w-4" />{saving ? 'Saving…' : 'Save Changes'}</button></div>
-            </form>
-          ) : (
-            <div key={purchase.id} className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
-              <div className="grid flex-1 gap-2 text-sm sm:grid-cols-4 sm:items-center"><span className="font-semibold">{date(purchase.purchaseDate)}</span><span className="font-medium">{purchase.inventoryItem.name}</span><span>{purchase.quantity} {purchase.unit}</span><span>{purchase.supplier || 'Supplier not entered'}</span></div>
-              <div className="flex items-center justify-between gap-3 sm:justify-end"><strong>{currency(purchase.totalCost)}</strong><div className="flex gap-2"><button type="button" aria-label="Edit fertilizer purchase" onClick={() => beginEditPurchase(purchase)} className="rounded-lg border border-stone-300 p-2 text-stone-700 hover:bg-stone-100"><Pencil className="h-4 w-4" /></button><button type="button" aria-label="Delete fertilizer purchase" disabled={saving} onClick={() => deletePurchase(purchase)} className="rounded-lg border border-rose-200 p-2 text-rose-700 hover:bg-rose-50 disabled:opacity-50"><Trash2 className="h-4 w-4" /></button></div></div>
-            </div>
-          ))}
-        </div>}
-      </section>
-    </> : <>
-      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-        <div className="mb-4"><h2 className="text-lg font-bold text-stone-900">Fertilizers Available for Combinations</h2><p className="mt-1 text-sm text-stone-500">Choose any items below to build a saved dose for a specific crop and plot.</p></div>
-        {items.length === 0 ? <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Add fertilizer purchases to stock before creating a combination.</p> : <div className="flex flex-wrap gap-2">{items.map((item) => <span key={item.id} className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1.5 text-sm"><strong>{item.name}</strong><span className="ml-2 text-stone-500">{item.quantity} {item.unit}</span></span>)}</div>}
-      </section>
-
-      <form onSubmit={saveMix} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-        <div><h2 className="text-lg font-bold text-stone-900">Create Crop Fertilizer Combination</h2><p className="mt-1 text-sm text-stone-500">Example: Summit 150 g + Boron 150 g + 12:61 1 kg. Save it for a particular crop/plot, then apply it on the required date.</p></div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className={labelClass}>Crop / Plot<select required value={mixForm.cropId} onChange={(event) => setMixForm({ ...mixForm, cropId: event.target.value })} className={inputClass}><option value="">Select crop and plot</option>{crops.map((crop) => <option key={crop.id} value={crop.id}>{cropLabel(crop)}</option>)}</select></label>
-          <label className={labelClass}>Combination Name<input required value={mixForm.name} onChange={(event) => setMixForm({ ...mixForm, name: event.target.value })} placeholder="e.g. Weekly fertigation mix" className={inputClass} /></label>
-        </div>
-        <div className="space-y-3">
-          {mixForm.items.map((row, index) => {
-            const item = items.find((candidate) => candidate.id === row.inventoryItemId);
-            const doseUnits = item ? (item.unit.toLowerCase() === 'kg' ? [item.unit, 'g'] : item.unit.toLowerCase() === 'litre' ? [item.unit, 'ml'] : [item.unit]) : [];
-            return <div key={index} className="grid items-end gap-3 rounded-xl border border-stone-200 bg-stone-50/60 p-3 sm:grid-cols-[1.5fr_1fr_1fr_auto]">
-              <label className={labelClass}>Fertilizer<select required value={row.inventoryItemId} onChange={(event) => { const selected = items.find((candidate) => candidate.id === event.target.value); updateMixIngredient(index, { inventoryItemId: event.target.value, unit: selected?.unit || '' }); }} className={inputClass}><option value="">Choose fertilizer</option>{items.map((stock) => <option key={stock.id} value={stock.id}>{stock.name} · {stock.quantity} {stock.unit} in stock</option>)}</select></label>
-              <label className={labelClass}>Dose Quantity<input required type="number" min="0.001" step="0.001" value={row.quantity} onChange={(event) => updateMixIngredient(index, { quantity: event.target.value })} placeholder="e.g. 150" className={inputClass} /></label>
-              <label className={labelClass}>Dose Unit<select required disabled={!item} value={row.unit} onChange={(event) => updateMixIngredient(index, { unit: event.target.value })} className={inputClass}>{!item && <option value="">Select fertilizer first</option>}{doseUnits.map((unit) => <option key={unit} value={unit}>{unit}</option>)}</select></label>
-              <button type="button" disabled={mixForm.items.length <= 1} onClick={() => setMixForm((current) => ({ ...current, items: current.items.filter((_, rowIndex) => rowIndex !== index) }))} className="rounded-xl border border-rose-200 p-2.5 text-rose-700 disabled:opacity-30" aria-label="Remove fertilizer from combination"><Trash2 className="h-4 w-4" /></button>
+          {purchaseDateGroups.map((group) => {
+            const isExpanded = expandedPurchaseDate === group.dateKey;
+            const dayTotal = group.rows.reduce((sum, purchase) => sum + purchase.totalCost, 0);
+            return <div key={group.dateKey}>
+              <button type="button" aria-expanded={isExpanded} onClick={() => setExpandedPurchaseDate(isExpanded ? null : group.dateKey)} className="flex w-full items-center justify-between gap-3 bg-white px-4 py-3 text-left hover:bg-stone-50">
+                <span className="font-semibold text-stone-800">{date(group.rows[0].purchaseDate)}</span>
+                <span className="flex items-center gap-2 font-bold text-stone-900">{currency(dayTotal)}{isExpanded ? <ChevronUp className="h-4 w-4 text-stone-500" /> : <ChevronDown className="h-4 w-4 text-stone-500" />}</span>
+              </button>
+              {isExpanded && <div className="overflow-x-auto border-t border-stone-100 bg-stone-50/60">
+                <table className="w-full min-w-[720px] text-left text-sm">
+                  <thead className="table-head border-b border-stone-200"><tr><th className="table-th">Fertilizer</th><th className="table-th">Quantity</th><th className="table-th">Supplier</th><th className="table-th text-right">Amount</th><th className="table-th text-right">Actions</th></tr></thead>
+                  <tbody className="divide-y divide-stone-100">
+                    {group.rows.map((purchase) => editingPurchaseId === purchase.id ? (
+                      <tr key={purchase.id}><td colSpan={5} className="p-3"><form onSubmit={(event) => savePurchaseEdit(event, purchase)} className="grid gap-3 rounded-xl bg-white p-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <label className={labelClass}>Fertilizer Name<input required value={editPurchaseForm.name} onChange={(event) => setEditPurchaseForm({ ...editPurchaseForm, name: event.target.value })} className={inputClass} /></label>
+                        <label className={labelClass}>Purchase Date<input required type="date" value={editPurchaseForm.purchaseDate} onChange={(event) => setEditPurchaseForm({ ...editPurchaseForm, purchaseDate: event.target.value })} className={inputClass} /></label>
+                        <label className={labelClass}>Quantity ({purchase.unit})<input required type="number" min="0.01" step="0.01" value={editPurchaseForm.quantity} onChange={(event) => setEditPurchaseForm({ ...editPurchaseForm, quantity: event.target.value })} className={inputClass} /></label>
+                        <label className={labelClass}>Total Price for This Quantity (₹)<input required type="number" min="0" step="0.01" value={editPurchaseForm.totalPrice} onChange={(event) => setEditPurchaseForm({ ...editPurchaseForm, totalPrice: event.target.value })} className={inputClass} />{Number(editPurchaseForm.quantity) > 0 && Number(editPurchaseForm.totalPrice) >= 0 && editPurchaseForm.totalPrice !== '' && <span className="mt-1 block text-xs text-stone-500">Effective rate: {currency(Number(editPurchaseForm.totalPrice) / Number(editPurchaseForm.quantity))} per {purchase.unit}</span>}</label>
+                        <label className={labelClass}>Purchased From<input value={editPurchaseForm.supplier} onChange={(event) => setEditPurchaseForm({ ...editPurchaseForm, supplier: event.target.value })} className={inputClass} /></label>
+                        <label className={labelClass}>Notes<input value={editPurchaseForm.notes} onChange={(event) => setEditPurchaseForm({ ...editPurchaseForm, notes: event.target.value })} className={inputClass} /></label>
+                        <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-3"><button type="button" onClick={() => setEditingPurchaseId(null)} className="btn-secondary"><X className="h-4 w-4" />Cancel</button><button type="submit" disabled={saving} className="btn-primary"><Save className="h-4 w-4" />{saving ? 'Saving…' : 'Save Changes'}</button></div>
+                      </form></td></tr>
+                    ) : <tr key={purchase.id} className="table-row bg-white"><td className="table-td font-medium">{purchase.inventoryItem.name}</td><td className="table-td">{purchase.quantity} {purchase.unit}</td><td className="table-td">{purchase.supplier || 'Supplier not entered'}</td><td className="table-td text-right font-semibold">{currency(purchase.totalCost)}</td><td className="table-td"><div className="flex justify-end gap-2"><button type="button" aria-label="Edit fertilizer purchase" onClick={() => beginEditPurchase(purchase)} className="btn-icon"><Pencil className="h-4 w-4" /></button><button type="button" aria-label="Delete fertilizer purchase" disabled={saving} onClick={() => deletePurchase(purchase)} className="rounded-lg border border-rose-200 p-2 text-rose-700 hover:bg-rose-100 disabled:opacity-50"><Trash2 className="h-4 w-4" /></button></div></td></tr>)}
+                  </tbody>
+                </table>
+              </div>}
             </div>;
           })}
-        </div>
-        <div className="flex flex-wrap justify-between gap-3">
-          <button type="button" onClick={() => setMixForm((current) => ({ ...current, items: [...current.items, { inventoryItemId: '', quantity: '', unit: '' }] }))} className="flex items-center gap-1 rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700"><Plus className="h-4 w-4" />Add Fertilizer</button>
-          <button type="submit" disabled={saving || !farmId || mixForm.items.length < 2 || mixForm.items.some((row) => !row.inventoryItemId || !row.quantity || !row.unit)} className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{saving ? 'Saving…' : 'Save Combination'}</button>
-        </div>
-      </form>
-
-      <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
-        <div className="border-b border-stone-200 bg-stone-50 px-5 py-4"><h2 className="font-bold text-stone-800">Saved Crop Combinations</h2></div>
-        {loading ? <p className="p-6 text-center text-stone-500">Loading combinations…</p> : mixes.length === 0 ? <p className="p-8 text-center text-sm text-stone-500">Saved combinations will appear here.</p> : <div className="grid gap-3 p-4 md:grid-cols-2">{mixes.map((mix) => <article key={mix.id} className="rounded-xl border border-stone-200 p-4">
-          <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase text-blue-700">{cropLabel(mix.crop)}</p><h3 className="mt-1 font-bold text-stone-900">{mix.name}</h3></div><span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs text-stone-600">Saved dose</span></div>
-          <ul className="mt-3 space-y-1 text-sm text-stone-700">{mix.items.map((ingredient) => <li key={ingredient.inventoryItemId} className="flex justify-between gap-2"><span>{ingredient.inventoryItem?.name || 'Fertilizer unavailable'}</span><span className="font-semibold">{ingredient.quantity} {ingredient.unit}</span></li>)}</ul>
-          <div className="mt-4 flex items-end gap-2 border-t border-stone-100 pt-3"><label className={`${labelClass} flex-1`}>Apply Date<input type="date" value={applyDates[mix.id] || today()} onChange={(event) => setApplyDates((current) => ({ ...current, [mix.id]: event.target.value }))} className={inputClass} /></label><button type="button" disabled={saving || mix.items.some((ingredient) => !ingredient.inventoryItem)} onClick={() => applyMix(mix)} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{saving ? 'Saving…' : 'Apply Mix'}</button></div>
-        </article>)}</div>}
-      </section>
-
-      <form onSubmit={(event) => submit(event, 'application')} className="grid gap-3 rounded-2xl border border-stone-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-3">
-        <h2 className="text-lg font-bold text-stone-900 sm:col-span-2 lg:col-span-3">Apply Fertilizer to a Crop</h2>
-        <label className={labelClass}>Crop / Plot<select required value={applicationForm.cropId} onChange={(event) => setApplicationForm({ ...applicationForm, cropId: event.target.value })} className={inputClass}><option value="">Select crop</option>{crops.map((crop) => <option key={crop.id} value={crop.id}>{cropLabel(crop)}</option>)}</select></label>
-        <label className={labelClass}>Fertilizer<select required value={applicationForm.inventoryItemId} onChange={(event) => setApplicationForm({ ...applicationForm, inventoryItemId: event.target.value, quantity: '' })} className={inputClass}><option value="">Select fertilizer stock</option>{items.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.quantity} {item.unit} available</option>)}</select></label>
-        <label className={labelClass}>Application Date<input required type="date" value={applicationForm.applicationDate} onChange={(event) => setApplicationForm({ ...applicationForm, applicationDate: event.target.value })} className={inputClass} /></label>
-        <label className={labelClass}>Quantity Used {selectedStock ? `(${selectedStock.unit})` : ''}<input required type="number" min="0.01" step="0.01" max={selectedStock?.quantity} value={applicationForm.quantity} onChange={(event) => setApplicationForm({ ...applicationForm, quantity: event.target.value })} placeholder={selectedStock ? `Up to ${selectedStock.quantity} ${selectedStock.unit}` : 'Select fertilizer first'} className={inputClass} /></label>
-        <label className={labelClass}>Application Method<select value={applicationForm.method} onChange={(event) => setApplicationForm({ ...applicationForm, method: event.target.value })} className={inputClass}><option>Fertigation</option><option>Basal application</option><option>Soil application</option><option>Foliar spray</option><option>Other</option></select></label>
-        <label className={labelClass}>Notes (optional)<input value={applicationForm.notes} onChange={(event) => setApplicationForm({ ...applicationForm, notes: event.target.value })} className={inputClass} /></label>
-        <div className="flex items-end justify-between gap-3"><p className="pb-2 text-sm text-stone-600">Estimated cost: <strong>{currency(Number(applicationForm.quantity || 0) * (selectedStock?.unitPrice || 0))}</strong></p><button type="submit" disabled={saving || !farmId || !crops.length || !items.length} className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{saving ? 'Saving…' : 'Save Application'}</button></div>
-      </form>
-      <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
-        <div className="border-b border-stone-200 bg-stone-50 px-5 py-4"><h2 className="font-bold text-stone-800">Crop Application History</h2></div>
-        {loading ? <p className="p-6 text-center text-stone-500">Loading…</p> : applicationHistory.length === 0 ? <p className="p-6 text-center text-sm text-stone-500">No fertilizer applications recorded yet.</p> : <div className="divide-y divide-stone-100">
-          {applicationHistory.map((application) => <article key={application.id} className="grid gap-2 p-4 text-sm sm:grid-cols-[1fr_1.5fr_1.5fr_auto_auto] sm:items-center">
-            <span className="font-semibold">{date(application.applicationDate)}</span>
-            <span>{cropLabel(application.crop)}</span>
-            <span className="font-medium">{application.title}{application.quantityText ? ` · ${application.quantityText}` : ''}</span>
-            <strong>{currency(application.totalCost)}</strong>
-            <div className="flex gap-2"><button type="button" aria-label={`Edit ${application.title} application`} disabled={saving} onClick={() => beginEditApplication(application)} className="rounded-lg border border-stone-300 p-2 text-stone-700 hover:bg-stone-100 disabled:opacity-50"><Pencil className="h-4 w-4" /></button><button type="button" aria-label={`Delete ${application.title} application`} disabled={saving} onClick={() => deleteApplication(application)} className="rounded-lg border border-rose-200 p-2 text-rose-700 hover:bg-rose-50 disabled:opacity-50"><Trash2 className="h-4 w-4" /></button></div>
-          </article>)}
         </div>}
-      </section>
+      </Section>
+    </> : <>
+      <Section
+        bodyClassName="hidden"
+        icon={<span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-100"><FlaskConical className="h-4 w-4" /></span>}
+        title="Crop Fertilizer Combination"
+        subtitle="Enter each fertilizer dose for one acre. When applying, choose crops and acreage; the app multiplies each dose by the selected acres."
+        actions={(
+          <button type="button" onClick={() => setIsMixFormOpen(true)} className="btn-primary">
+            <Plus className="h-4 w-4" /> Create Combination
+          </button>
+        )}
+      />
+
+      <Modal
+        isOpen={isMixFormOpen}
+        onClose={closeMixForm}
+        title={editingMixId ? 'Edit Crop Fertilizer Combination' : 'Create Crop Fertilizer Combination'}
+        subtitle="Doses are per acre — applying multiplies them by the acreage you select."
+        maxWidth="2xl"
+      >
+        <form onSubmit={saveMix} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className={labelClass}>Crop / Plot<select required value={mixForm.cropId} onChange={(event) => setMixForm({ ...mixForm, cropId: event.target.value })} className={inputClass}><option value="">Select crop and plot</option>{crops.map((crop) => <option key={crop.id} value={crop.id}>{cropLabel(crop)}</option>)}</select></label>
+            <label className={labelClass}>Combination Name<input required value={mixForm.name} onChange={(event) => setMixForm({ ...mixForm, name: event.target.value })} placeholder="e.g. Weekly fertigation mix" className={inputClass} /></label>
+          </div>
+          {renderMixSection('pesticides', pesticideItems, 'Pesticide', 'Optional — add one or more pesticides.')}
+          {renderMixSection('fertilizers', fertilizerItems, 'Fertilizer', 'Optional — add one or more fertilizers.')}
+          <p className="text-xs text-stone-500">Add at least two items in total (pesticide and/or fertilizer) to save a combination.</p>
+          <div className="flex justify-end gap-2 border-t border-stone-100 pt-4">
+            <button type="button" onClick={closeMixForm} className="btn-secondary">Cancel</button>
+            <button type="submit" disabled={saving || !farmId || filledMixRows.length < 2 || filledMixRows.some((row) => !row.quantity || !row.unit)} className="btn-primary">{saving ? 'Saving…' : editingMixId ? 'Save Changes' : 'Save Combination'}</button>
+          </div>
+        </form>
+      </Modal>
+
+      <Section
+        bodyClassName=""
+        icon={<span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-100"><Sprout className="h-4 w-4" /></span>}
+        title="Saved Crop Combinations"
+        subtitle="Reusable fertilizer doses you can apply to any crop."
+        actions={(
+          <button type="button" aria-label="Toggle saved crop combinations" aria-expanded={isSavedMixesOpen} onClick={() => setIsSavedMixesOpen((open) => !open)} className="btn-secondary">
+            {!loading && mixes.length > 0 && <span className="rounded-full bg-stone-200/80 px-2 py-0.5 text-[11px] font-bold text-stone-700">{mixes.length}</span>}
+            {isSavedMixesOpen ? 'Hide' : 'View'}
+            {isSavedMixesOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
+        )}
+      >
+        {isSavedMixesOpen && (loading ? <p className="p-6 text-center text-stone-500">Loading combinations…</p> : mixes.length === 0 ? <p className="p-8 text-center text-sm text-stone-500">Saved combinations will appear here.</p> : <div className="grid gap-3 p-4 md:grid-cols-2">{mixes.map((mix) => <article key={mix.id} className="card-interactive p-4">
+          <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase text-brand-700">{cropLabel(mix.crop)}</p><h3 className="mt-1 font-bold text-stone-900">{mix.name}</h3></div><div className="flex items-center gap-2"><span className="chip-neutral">Saved dose</span><button type="button" aria-label={`Edit ${mix.name}`} onClick={() => beginEditMix(mix)} className="btn-icon"><Pencil className="h-4 w-4" /></button></div></div>
+          <ul className="mt-3 space-y-1 text-sm text-stone-700">{mix.items.map((ingredient) => <li key={ingredient.inventoryItemId} className="flex justify-between gap-2"><span>{ingredient.inventoryItem?.name || 'Fertilizer unavailable'}</span><span className="text-right"><strong>{ingredient.quantity} {ingredient.unit}</strong><span className="ml-2 text-xs text-stone-500">{ingredient.doseCost == null ? 'Cost unavailable' : currency(ingredient.doseCost)}</span></span></li>)}</ul>
+          <div className="mt-3 flex items-center justify-between rounded-lg bg-brand-50 px-3 py-2 text-sm"><span className="font-medium text-stone-600">Estimated combo price · per acre</span><strong className="text-brand-800">{mix.totalCostPerAcre == null ? 'Cost unavailable' : `${currency(mix.totalCostPerAcre)} / acre`}</strong></div>
+          <div className="mt-4 flex justify-end border-t border-stone-100 pt-3"><button type="button" disabled={saving || mix.items.some((ingredient) => !ingredient.inventoryItem)} onClick={() => openApplyMix(mix)} className="btn-primary">Apply to Crops</button></div>
+        </article>)}</div>)}
+      </Section>
+
+      <Section title="Apply Fertilizer / Pesticide to a Crop" bodyClassName="">
+      <form onSubmit={(event) => submit(event, 'application')} className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
+        <label className={labelClass}>Crop / Plot<select required value={applicationForm.cropId} onChange={(event) => setApplicationForm({ ...applicationForm, cropId: event.target.value })} className={inputClass}><option value="">Select crop</option>{crops.map((crop) => <option key={crop.id} value={crop.id}>{cropLabel(crop)}</option>)}</select></label>
+        <label className={labelClass}>Application Date<input required type="date" value={applicationForm.applicationDate} onChange={(event) => setApplicationForm({ ...applicationForm, applicationDate: event.target.value })} className={inputClass} /></label>
+        <label className={labelClass}>Application Method<select value={applicationForm.method} onChange={(event) => setApplicationForm({ ...applicationForm, method: event.target.value })} className={inputClass}><option>Fertigation</option><option>Basal application</option><option>Soil application</option><option>Foliar spray</option><option>Other</option></select></label>
+        <label className={labelClass}>Pesticide (optional)<select value={applicationForm.pesticideId} onChange={(event) => setApplicationForm({ ...applicationForm, pesticideId: event.target.value, pesticideQuantity: '' })} className={inputClass}><option value="">No pesticide</option>{pesticideItems.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.quantity} {item.unit} available</option>)}</select></label>
+        <label className={labelClass}>Pesticide Quantity {selectedPesticide ? `(${selectedPesticide.unit})` : ''}<input type="number" min="0.01" step="0.01" disabled={!selectedPesticide} value={applicationForm.pesticideQuantity} onChange={(event) => setApplicationForm({ ...applicationForm, pesticideQuantity: event.target.value })} placeholder={selectedPesticide ? `Available: ${selectedPesticide.quantity} ${selectedPesticide.unit}` : 'Select a pesticide first'} className={inputClass} />{selectedPesticide && Number(applicationForm.pesticideQuantity) > selectedPesticide.quantity && <span className="mt-1 block text-xs font-medium text-amber-700">This will make stock negative.</span>}</label>
+        <label className={labelClass}>Fertilizer (optional)<select value={applicationForm.fertilizerId} onChange={(event) => setApplicationForm({ ...applicationForm, fertilizerId: event.target.value, fertilizerQuantity: '' })} className={inputClass}><option value="">No fertilizer</option>{fertilizerItems.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.quantity} {item.unit} available</option>)}</select></label>
+        <label className={labelClass}>Fertilizer Quantity {selectedFertilizer ? `(${selectedFertilizer.unit})` : ''}<input type="number" min="0.01" step="0.01" disabled={!selectedFertilizer} value={applicationForm.fertilizerQuantity} onChange={(event) => setApplicationForm({ ...applicationForm, fertilizerQuantity: event.target.value })} placeholder={selectedFertilizer ? `Available: ${selectedFertilizer.quantity} ${selectedFertilizer.unit}` : 'Select a fertilizer first'} className={inputClass} />{selectedFertilizer && Number(applicationForm.fertilizerQuantity) > selectedFertilizer.quantity && <span className="mt-1 block text-xs font-medium text-amber-700">This will make stock negative.</span>}</label>
+        <label className={labelClass}>Notes (optional)<input value={applicationForm.notes} onChange={(event) => setApplicationForm({ ...applicationForm, notes: event.target.value })} className={inputClass} /></label>
+        <div className="flex items-end justify-between gap-3"><p className="pb-2 text-sm text-stone-600">Estimated cost: <strong>{currency(Number(applicationForm.pesticideQuantity || 0) * (selectedPesticide?.unitPrice || 0) + Number(applicationForm.fertilizerQuantity || 0) * (selectedFertilizer?.unitPrice || 0))}</strong></p><button type="submit" disabled={saving || !farmId || !crops.length || (!applicationForm.pesticideId && !applicationForm.fertilizerId)} className="btn-primary">{saving ? 'Saving…' : 'Save Application'}</button></div>
+      </form>
+      </Section>
+      <Section title="Crop Application History" bodyClassName="">
+        {loading ? <p className="p-6 text-center text-stone-500">Loading…</p> : applicationHistory.length === 0 ? <p className="p-6 text-center text-sm text-stone-500">No fertilizer applications recorded yet.</p> : <div>
+          <div className="hidden grid-cols-[1fr_4fr_auto] gap-3 border-b border-stone-200 bg-stone-50 px-4 py-2 text-xs font-semibold uppercase text-stone-500 sm:grid"><span>Date</span><span>Crop</span><span>Total Cost</span></div>
+          <div className="divide-y divide-stone-100">
+          {applicationDateGroups.map((group) => {
+            const dateTotal = group.rows.reduce((sum, row) => sum + row.totalCost, 0);
+            return <article key={group.dateKey} className="grid gap-3 p-4 text-sm sm:grid-cols-[1fr_4fr_auto] sm:items-start">
+              <span className="font-semibold">{date(group.rows[0].applicationDate)}</span>
+              <div className="space-y-1">{group.rows.map((row) => <p key={row.id}><strong>{row.title}</strong><span className="mx-1.5 text-stone-400">·</span>{cropLabel(row.crop)}</p>)}</div>
+              <strong>{currency(dateTotal)}</strong>
+            </article>;
+          })}
+          </div>
+        </div>}
+      </Section>
+      <Modal isOpen={!!applyingMix} onClose={() => setApplyingMix(null)} title={`Apply ${applyingMix?.name || 'Combination'}`} subtitle="Dose quantities are multiplied by each selected crop's acreage.">
+        {applyingMix && <div className="space-y-4">
+          {error && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+          <label className={labelClass}>Application Date<input type="date" value={mixApplyDate} onChange={(event) => setMixApplyDate(event.target.value)} className={inputClass} /></label>
+          <div className="space-y-2">
+            <p className={labelClass}>Select crops and enter acres</p>
+            {crops.filter((crop) => crop.farmId === applyingMix.crop.farmId).map((crop) => {
+              const selected = Object.prototype.hasOwnProperty.call(mixCropAreas, crop.id);
+              return <div key={crop.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-stone-200 p-3">
+                <label className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium text-stone-800">
+                  <input type="checkbox" checked={selected} onChange={(event) => setMixCropAreas((current) => {
+                    const next = { ...current };
+                    if (event.target.checked) next[crop.id] = String(crop.area || 1);
+                    else delete next[crop.id];
+                    return next;
+                  })} className="h-4 w-4 rounded border-stone-300 text-brand-600" />
+                  <span>{cropLabel(crop)}</span>
+                </label>
+                {selected && <label className="w-32 text-xs font-semibold text-stone-600">Acres
+                  <input type="number" min="0.01" step="0.01" value={mixCropAreas[crop.id]} onChange={(event) => setMixCropAreas((current) => ({ ...current, [crop.id]: event.target.value }))} className="input-field mt-1" />
+                </label>}
+              </div>;
+            })}
+          </div>
+          <p className="text-xs text-stone-500">For example, a 2 kg per-acre dose applied to 1.5 acres uses 3 kg for that crop.</p>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setApplyingMix(null)} className="btn-secondary">Cancel</button>
+            <button type="button" onClick={applyMix} disabled={saving || !Object.keys(mixCropAreas).length || Object.values(mixCropAreas).some((area) => !area || Number(area) <= 0)} className="btn-primary">{saving ? 'Applying…' : 'Apply Combination'}</button>
+          </div>
+        </div>}
+      </Modal>
       <Modal isOpen={!!editingApplication} onClose={() => setEditingApplication(null)} title={`Edit ${editingApplication?.title || 'fertilizer application'}`} subtitle="Stock quantity and expense records will be adjusted with this change.">
         {editingApplication && <form onSubmit={saveApplicationEdit} className="space-y-4">
           <label className={labelClass}>Application Date<input required type="date" value={applicationEditDate} onChange={(event) => setApplicationEditDate(event.target.value)} className={inputClass} /></label>
@@ -382,9 +573,9 @@ export default function FertilizerPage() {
               <input required type="number" min="0.001" step="0.001" value={applicationEditQuantities[application.id] || ''} onChange={(event) => setApplicationEditQuantities((current) => ({ ...current, [application.id]: event.target.value }))} className={inputClass} />
             </label>)}
           </div>
-          <div className="flex justify-end gap-2"><button type="button" onClick={() => setEditingApplication(null)} className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700">Cancel</button><button type="submit" disabled={saving} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Save Changes'}</button></div>
+          <div className="flex justify-end gap-2"><button type="button" onClick={() => setEditingApplication(null)} className="btn-secondary">Cancel</button><button type="submit" disabled={saving} className="btn-primary">{saving ? 'Saving…' : 'Save Changes'}</button></div>
         </form>}
       </Modal>
     </>}
-  </main>;
+  </PageShell>;
 }

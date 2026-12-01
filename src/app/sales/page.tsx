@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useFarm } from '@/context/FarmContext';
 import { StatusBadge } from '@/components/common/Badge';
 import { Modal } from '@/components/common/Modal';
+import { PageHeader, PageShell, Section } from '@/components/layout/PageLayout';
 import {
   CircleDollarSign,
   Plus,
@@ -147,55 +148,52 @@ export default function SalesPage() {
   const totalPendingReceivables = Math.max(0, totalSalesRevenue - totalReceivedRevenue);
 
   return (
-    <div className="space-y-6 pb-12">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm">
-        <div>
-          <h1 className="text-2xl font-bold text-stone-900 tracking-tight flex items-center gap-2">
-            <span>Crop Sales & Mandi Billing</span>
-            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">
+    <PageShell>
+      <PageHeader
+        title="Crop Sales & Mandi Billing"
+        subtitle="Track produce sold to Mandi traders, price per quintal, commission deductions, and invoices."
+        actions={(
+          <>
+            <span className="chip-brand">
               मंडी बिक्री व रसीदें
             </span>
-          </h1>
-          <p className="text-xs sm:text-sm text-stone-500 mt-1">
-            Track produce sold to Mandi traders, price per quintal, commission deductions, and invoices.
-          </p>
-        </div>
-
-        <button
-          onClick={() => {
-            setErrorMsg('');
-            setIsAddSaleModalOpen(true);
-          }}
-          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors shadow-sm shadow-blue-700/20"
-        >
-          <Plus className="w-4 h-4" /> Record New Sale (फसल बिक्री दर्ज करें)
-        </button>
-      </div>
+            <button
+              onClick={() => {
+                setErrorMsg('');
+                setIsAddSaleModalOpen(true);
+              }}
+              className="btn-primary text-xs sm:text-sm"
+            >
+              <Plus className="w-4 h-4" /> Record New Sale (फसल बिक्री दर्ज करें)
+            </button>
+          </>
+        )}
+      />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-sm">
+        <div className="card p-4">
           <span className="text-xs font-bold text-stone-500 uppercase">Gross Sales Value</span>
           <p className="text-2xl font-black text-stone-900 mt-1">{formatCurrency(totalSalesRevenue)}</p>
         </div>
-        <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-sm">
+        <div className="card p-4">
           <span className="text-xs font-bold text-stone-500 uppercase">Amount Received</span>
-          <p className="text-2xl font-black text-blue-700 mt-1">{formatCurrency(totalReceivedRevenue)}</p>
+          <p className="text-2xl font-black text-brand-700 mt-1">{formatCurrency(totalReceivedRevenue)}</p>
         </div>
-        <div className="bg-blue-50 p-4 rounded-xl border border-blue-200 shadow-sm">
-          <span className="text-xs font-bold text-blue-900 uppercase">Pending Receivables</span>
-          <p className="text-2xl font-black text-blue-950 mt-1">{formatCurrency(totalPendingReceivables)}</p>
+        <div className="rounded-2xl border border-brand-200 bg-brand-50 p-4 shadow-card">
+          <span className="text-xs font-bold text-brand-900 uppercase">Pending Receivables</span>
+          <p className="text-2xl font-black text-brand-950 mt-1">{formatCurrency(totalPendingReceivables)}</p>
         </div>
       </div>
 
       {errorMsg && (
-        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-sm flex items-center gap-2">
+        <div className="alert-error">
           <AlertTriangle className="w-5 h-5 flex-shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
       {successMsg && (
-        <div className="p-3 bg-blue-50 border border-blue-200 text-blue-800 rounded-xl text-sm flex items-center justify-between">
+        <div className="alert-success justify-between">
           <span className="flex items-center gap-2">
             <CheckCircle className="w-4 h-4" /> {successMsg}
           </span>
@@ -206,20 +204,20 @@ export default function SalesPage() {
       )}
 
       {/* Sales Transactions Table */}
-      <div className="bg-white rounded-2xl border border-stone-200/90 shadow-sm overflow-hidden">
+      <Section bodyClassName="">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-stone-50 text-stone-600 font-semibold uppercase tracking-wider border-b border-stone-200">
+            <thead className="table-head border-b border-stone-200">
               <tr>
-                <th className="p-3.5">Invoice #</th>
-                <th className="p-3.5">Sale Date</th>
-                <th className="p-3.5">Crop</th>
-                <th className="p-3.5">Buyer / Mandi Trader</th>
-                <th className="p-3.5">Qty (Quintals)</th>
-                <th className="p-3.5">Rate / Q</th>
-                <th className="p-3.5">Net Amount</th>
-                <th className="p-3.5">Payment</th>
-                <th className="p-3.5 text-right">Actions</th>
+                <th className="table-th">Invoice #</th>
+                <th className="table-th">Sale Date</th>
+                <th className="table-th">Crop</th>
+                <th className="table-th">Buyer / Mandi Trader</th>
+                <th className="table-th">Qty (Quintals)</th>
+                <th className="table-th">Rate / Q</th>
+                <th className="table-th">Net Amount</th>
+                <th className="table-th">Payment</th>
+                <th className="table-th text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
@@ -227,34 +225,34 @@ export default function SalesPage() {
                 const balanceDue = Math.max(0, sale.netAmount - sale.amountReceived);
 
                 return (
-                  <tr key={sale.id} className="hover:bg-stone-50/60 transition-colors">
-                    <td className="p-3.5 font-mono font-bold text-stone-700">
+                  <tr key={sale.id} className="table-row">
+                    <td className="table-td font-mono font-bold">
                       {sale.invoiceNumber}
                     </td>
-                    <td className="p-3.5 font-medium text-stone-900">
+                    <td className="table-td font-medium text-stone-900">
                       {new Date(sale.saleDate).toLocaleDateString('en-IN', {
                         day: 'numeric',
                         month: 'short',
                         year: 'numeric',
                       })}
                     </td>
-                    <td className="p-3.5 font-bold text-blue-900">
+                    <td className="table-td font-bold text-brand-900">
                       {sale.crop?.name || 'General Crop'}
                     </td>
-                    <td className="p-3.5">
+                    <td className="table-td">
                       <span className="font-bold text-stone-900 block">{sale.buyerName}</span>
                       <span className="text-[11px] text-stone-400 block">{sale.mandiName}</span>
                     </td>
-                    <td className="p-3.5 font-extrabold text-stone-900">
+                    <td className="table-td font-extrabold text-stone-900">
                       {sale.quantity} Q
                     </td>
-                    <td className="p-3.5 font-semibold text-stone-700">
+                    <td className="table-td font-semibold">
                       ₹{sale.pricePerUnit.toLocaleString()}
                     </td>
-                    <td className="p-3.5 font-extrabold text-blue-800 text-sm">
+                    <td className="table-td font-extrabold text-brand-800 text-sm">
                       {formatCurrency(sale.netAmount)}
                     </td>
-                    <td className="p-3.5">
+                    <td className="table-td">
                       <StatusBadge status={sale.paymentStatus} />
                       {balanceDue > 0 && (
                         <span className="block text-[11px] text-amber-800 font-bold mt-0.5">
@@ -262,7 +260,7 @@ export default function SalesPage() {
                         </span>
                       )}
                     </td>
-                    <td className="p-3.5 text-right space-x-1">
+                    <td className="table-td text-right space-x-1">
                       <button
                         onClick={() => {
                           setSelectedSaleForInvoice(sale);
@@ -280,7 +278,7 @@ export default function SalesPage() {
                             setPaymentUpdateAmount(sale.netAmount.toString());
                             setIsPaymentUpdateModalOpen(true);
                           }}
-                          className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition-colors"
+                          className="px-2.5 py-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition-colors"
                         >
                           Collect
                         </button>
@@ -292,7 +290,7 @@ export default function SalesPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </Section>
 
       {/* Modal: Record New Sale */}
       <Modal
@@ -304,13 +302,13 @@ export default function SalesPage() {
         <form onSubmit={handleCreateSale} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Select Crop *
               </label>
               <select
                 value={saleForm.cropId}
                 onChange={(e) => setSaleForm({ ...saleForm, cropId: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white font-medium"
+                className="select-field"
               >
                 {crops.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -320,7 +318,7 @@ export default function SalesPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Sale Date *
               </label>
               <input
@@ -328,14 +326,14 @@ export default function SalesPage() {
                 required
                 value={saleForm.saleDate}
                 onChange={(e) => setSaleForm({ ...saleForm, saleDate: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Buyer Name / Commission Agent (व्यापारी/आढ़ती) *
               </label>
               <input
@@ -344,11 +342,11 @@ export default function SalesPage() {
                 placeholder="e.g. Radhey Shyam Trader"
                 value={saleForm.buyerName}
                 onChange={(e) => setSaleForm({ ...saleForm, buyerName: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Buyer Phone
               </label>
               <input
@@ -356,14 +354,14 @@ export default function SalesPage() {
                 placeholder="+91 94251 00000"
                 value={saleForm.buyerPhone}
                 onChange={(e) => setSaleForm({ ...saleForm, buyerPhone: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Quantity (Quintals - क्विंटल) *
               </label>
               <input
@@ -373,11 +371,11 @@ export default function SalesPage() {
                 placeholder="e.g. 50"
                 value={saleForm.quantity}
                 onChange={(e) => setSaleForm({ ...saleForm, quantity: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none font-bold"
+                className="input-field font-bold"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Rate (₹ / Quintal) *
               </label>
               <input
@@ -387,11 +385,11 @@ export default function SalesPage() {
                 placeholder="e.g. 4850"
                 value={saleForm.pricePerUnit}
                 onChange={(e) => setSaleForm({ ...saleForm, pricePerUnit: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none font-bold"
+                className="input-field font-bold"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Mandi Deductions (₹ Cess/Hamali)
               </label>
               <input
@@ -399,14 +397,14 @@ export default function SalesPage() {
                 placeholder="0"
                 value={saleForm.deductions}
                 onChange={(e) => setSaleForm({ ...saleForm, deductions: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+                className="input-field"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Amount Received Upfront (₹)
               </label>
               <input
@@ -414,17 +412,17 @@ export default function SalesPage() {
                 placeholder="Leave blank if fully paid"
                 value={saleForm.amountReceived}
                 onChange={(e) => setSaleForm({ ...saleForm, amountReceived: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none font-extrabold text-blue-800"
+                className="input-field font-extrabold text-brand-800"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="label-field">
                 Payment Mode
               </label>
               <select
                 value={saleForm.paymentMode}
                 onChange={(e) => setSaleForm({ ...saleForm, paymentMode: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none bg-white font-medium"
+                className="select-field"
               >
                 <option value="BANK_TRANSFER">Bank Transfer (NEFT/RTGS)</option>
                 <option value="CASH">Cash (नकद)</option>
@@ -435,7 +433,7 @@ export default function SalesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Mandi / Market Name
             </label>
             <input
@@ -443,7 +441,7 @@ export default function SalesPage() {
               placeholder="e.g. Kareli Krishi Upaj Mandi"
               value={saleForm.mandiName}
               onChange={(e) => setSaleForm({ ...saleForm, mandiName: e.target.value })}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+              className="input-field"
             />
           </div>
 
@@ -451,13 +449,13 @@ export default function SalesPage() {
             <button
               type="button"
               onClick={() => setIsAddSaleModalOpen(false)}
-              className="px-4 py-2 border border-stone-300 rounded-xl text-sm font-semibold text-stone-700 hover:bg-stone-100"
+              className="btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow-sm"
+              className="btn-primary"
             >
               Confirm Sale & Generate Bill
             </button>
@@ -474,7 +472,7 @@ export default function SalesPage() {
       >
         <form onSubmit={handleUpdatePayment} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="label-field">
               Total Amount Received to Date (₹) *
             </label>
             <input
@@ -482,7 +480,7 @@ export default function SalesPage() {
               required
               value={paymentUpdateAmount}
               onChange={(e) => setPaymentUpdateAmount(e.target.value)}
-              className="w-full px-3 py-2 border border-stone-300 rounded-xl text-base font-extrabold text-blue-800 focus:ring-2 focus:ring-blue-500/40 focus:outline-none"
+              className="input-field text-base font-extrabold text-brand-800"
             />
           </div>
 
@@ -490,13 +488,13 @@ export default function SalesPage() {
             <button
               type="button"
               onClick={() => setIsPaymentUpdateModalOpen(false)}
-              className="px-4 py-2 border border-stone-300 rounded-xl text-sm font-semibold text-stone-700 hover:bg-stone-100"
+              className="btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow-sm"
+              className="btn-primary"
             >
               Update Payment
             </button>
@@ -524,7 +522,7 @@ export default function SalesPage() {
                 </p>
               </div>
               <div className="text-right">
-                <span className="font-mono text-base font-bold text-blue-800">
+                <span className="font-mono text-base font-bold text-brand-800">
                   {selectedSaleForInvoice.invoiceNumber}
                 </span>
                 <p className="text-xs text-stone-500 mt-0.5">
@@ -599,7 +597,7 @@ export default function SalesPage() {
               </div>
               <div className="flex justify-between text-base font-extrabold text-stone-900 pt-1 border-t border-stone-200">
                 <span>Net Payable:</span>
-                <span className="text-blue-700">₹{selectedSaleForInvoice.netAmount.toLocaleString()}</span>
+                <span className="text-brand-700">₹{selectedSaleForInvoice.netAmount.toLocaleString()}</span>
               </div>
               <div className="flex justify-between text-stone-600">
                 <span>Amount Paid:</span>
@@ -616,7 +614,7 @@ export default function SalesPage() {
               <span className="text-xs text-stone-400">Payment Mode: {selectedSaleForInvoice.paymentMode}</span>
               <button
                 onClick={() => window.print()}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+                className="btn-primary text-xs"
               >
                 <Printer className="w-3.5 h-3.5" /> Print Bill / Save PDF
               </button>
@@ -624,6 +622,6 @@ export default function SalesPage() {
           </div>
         )}
       </Modal>
-    </div>
+    </PageShell>
   );
 }
